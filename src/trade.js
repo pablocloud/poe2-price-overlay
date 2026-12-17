@@ -1,0 +1,146 @@
+'use strict';
+// Cliente de la API pública de trade de POE2, respetando los límites que el
+// servidor anuncia en las cabeceras X-Rate-Limit-*.
+
+const SITES = {
+  en: 'https://www.pathofexile.com',
+  es: 'https://es.pathofexile.com',
+};
+
+const MAX_WAIT_MS = 4000; // más que esto: no esperamos en silencio, avisamos
+
+// Los mensajes se traducen en main.js a partir de code + params.
+class TradeError extends Error {
+  constructor(code, params) {
+    super(`${code} ${JSON.stringify(params)}`);
+    this.code = code;
+    this.params = params;
+  }
+}
+class RateLimitError extends TradeError {
+  constructor(seconds) {
+    super('error.rateLimit', { seconds });
+    this.retryAfter = seconds;
+  }
+}
+
+class RateLimiter {
+  constructor() {
+    this.policies = new Map(); // nombre -> {rules:[{max, period}], log:[ms], blockedUntil}
+  }
+
+  policy(name) {
+    if (!this.policies.has(name)) this.policies.set(name, { rules: [], log: [], blockedUntil: 0 });
+    return this.policies.get(name);
+  }
+
+  // Milisegundos que hay que esperar antes de la próxima petición.
+  waitFor(name, now = Date.now()) {
+    const p = this.policy(name);
+    let wait = Math.max(0, p.blockedUntil - now);
+    for (const rule of p.rules) {
+      const windowStart = now - rule.period * 1000;
+      const inWindow = p.log.filter((t) => t > windowStart);
+      // Margen de 1 petición para no rozar el límite.
+      const allowed = Math.max(1, rule.max - 1);
+      if (inWindow.length >= allowed) {
+        const oldest = inWindow[inWindow.length - allowed];
+        wait = Math.max(wait, oldest + rule.period * 1000 - now + 50);
+      }
+    }
+    return wait;
+  }
+
+  record(name, now = Date.now()) {
+    const p = this.policy(name);
+    p.log.push(now);
+    const longest = Math.max(60, ...p.rules.map((r) => r.period));
+    p.log = p.log.filter((t) => t > now - longest * 1000);
+  }
+
+  update(name, headers, now = Date.now()) {
+    const p = this.policy(name);
+    const rules = headers.get('x-rate-limit-ip');
+    if (rules) {
+      p.rules = rules.split(',').map((r) => {
+        const [max, period] = r.split(':').map(Number);
+        return { max, period };
+      });
+    }
+    const state = headers.get('x-rate-limit-ip-state');
+    if (state) {
+      for (const r of state.split(',')) {
+        const restricted = Number(r.split(':')[2]);
+        if (restricted > 0) p.blockedUntil = Math.max(p.blockedUntil, now + restricted * 1000);
+      }
+    }
+    const retry = Number(headers.get('retry-after'));
+    if (retry > 0) p.blockedUntil = Math.max(p.blockedUntil, now + retry * 1000);
+  }
+}
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// Un solo cliente para todas las webs (www/es): comparten IP y por tanto límites.
+class TradeClient {
+  constructor({ userAgent }) {
+    this.userAgent = userAgent;
+    this.limiter = new RateLimiter();
+  }
+
+  site(lang) { return SITES[lang] || SITES.en; }
+
+  async request(policy, lang, path, options = {}) {
+    const wait = this.limiter.waitFor(policy);
+    if (wait > MAX_WAIT_MS) throw new RateLimitError(Math.ceil(wait / 1000));
+    if (wait > 0) await sleep(wait);
+    this.limiter.record(policy);
+
+    const res = await fetch(this.site(lang) + path, {
+      ...options,
+      headers: {
+        'User-Agent': this.userAgent,
+        Accept: 'application/json',
+        ...(options.body ? { 'Content-Type': 'application/json' } : {}),
+      },
+    });
+    this.limiter.update(policy, res.headers);
+    if (res.status === 429) {
+      throw new RateLimitError(Number(res.headers.get('retry-after')) || 60);
+    }
+    const body = await res.json().catch(() => null);
+    if (!res.ok || (body && body.error)) {
+      const msg = body && body.error ? body.error.message : `HTTP ${res.status}`;
+      throw new TradeError('error.api', { message: msg });
+    }
+    return body;
+  }
+
+  leagues() { return this.request('data', 'en', '/api/trade2/data/leagues').then((b) => b.result); }
+  stats(lang) { return this.request('data', lang, '/api/trade2/data/stats').then((b) => b.result); }
+  items(lang) { return this.request('data', lang, '/api/trade2/data/items').then((b) => b.result); }
+  static(lang) { return this.request('data', lang, '/api/trade2/data/static').then((b) => b.result); }
+  filters(lang) { return this.request('data', lang, '/api/trade2/data/filters').then((b) => b.result); }
+
+  // Se busca en la web del idioma del juego (los nombres de base van en ese idioma)...
+  search(lang, league, body) {
+    return this.request('search', lang, `/api/trade2/search/poe2/${encodeURIComponent(league)}`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    });
+  }
+
+  // ...y los anuncios se piden en el idioma de la interfaz: el ID de búsqueda vale en ambas.
+  // La API admite hasta 10 resultados por llamada.
+  fetchListings(lang, hashes, queryId) {
+    const ids = hashes.slice(0, 10).join(',');
+    return this.request('fetch', lang, `/api/trade2/fetch/${ids}?query=${encodeURIComponent(queryId)}`)
+      .then((b) => b.result.filter(Boolean));
+  }
+
+  webUrl(lang, league, queryId) {
+    return `${this.site(lang)}/trade2/search/poe2/${encodeURIComponent(league)}/${queryId}`;
+  }
+}
+
+module.exports = { TradeClient, RateLimiter, RateLimitError, TradeError, SITES };
