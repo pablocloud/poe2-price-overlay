@@ -7,12 +7,16 @@ const GROUPS = ['implicit', 'prefix', 'suffix', 'explicit', 'desecrated', 'fract
 let lang = 'en';
 let hotkey = '';
 let currencyNames = {};
-let state = null;      // objeto actual + selección
+let baseCurrency = 'exalted';
+let current = null;    // último payload de main (objeto o apilable)
+let state = null;      // equipo: selección de afijos
 let history = [];      // búsquedas hechas con este objeto
 let lastResult = null; // última búsqueda
 let shownListings = []; // anuncios en pantalla
+let exchange = null;   // apilable: ofertas del mercado
 let searching = false;
 let status = null;     // {key, params, message, isError}
+let tab = 'item';
 
 const tr = (key, params) => I18N.t(lang, key, params);
 
@@ -38,9 +42,12 @@ function groupOf(row) {
   return row.type;
 }
 
+const currencyName = (id) => currencyNames[id] || id;
+const money = (value, currency) => (value == null ? '—' : `${value} ${currencyName(currency)}`);
+
 function formatPrice(price) {
   if (!price) return tr('listing.noPrice');
-  return `${price.amount} ${currencyNames[price.currency] || price.currency}`;
+  return money(price.amount, price.currency);
 }
 
 // ---------- Idioma ----------
@@ -64,20 +71,55 @@ function setStatus(next) { status = next; renderStatus(); }
 function renderAll() {
   applyStaticTexts();
   renderStatus();
-  if (!state) return;
-  renderItemHead();
-  renderMods();
-  renderCompare();
-  renderResults();
+  renderTabs();
+  if (current && current.kind === 'stack') renderStack();
+  if (state) {
+    renderItemHead();
+    renderMods();
+    renderCompare();
+    renderResults();
+  }
+  if (tab === 'history') loadHistory();
+}
+
+// ---------- Pestañas ----------
+function renderTabs() {
+  document.querySelectorAll('.tab').forEach((b) => b.classList.toggle('active', b.dataset.tab === tab));
+  $('viewItem').classList.toggle('hidden', tab !== 'item');
+  $('viewHistory').classList.toggle('hidden', tab !== 'history');
+}
+function showTab(name) {
+  tab = name;
+  renderTabs();
+  if (name === 'history') loadHistory();
 }
 
 // ---------- Objeto ----------
 function loadItem(data) {
   currencyNames = data.currencyNames || {};
-  if (data.lang && data.lang !== lang) { lang = data.lang; }
+  baseCurrency = data.baseCurrency || baseCurrency;
+  if (data.lang) lang = data.lang;
+  const sameItem = data.relocalize && current && current.id === data.id;
+  current = data;
+  if (tab !== 'item') showTab('item');
+  $('empty').classList.add('hidden');
 
-  // Mismo objeto en otro idioma: se conservan selección, comparación y resultados.
-  if (data.relocalize && state) {
+  if (data.kind === 'stack') {
+    state = null;
+    if (!sameItem) exchange = null;
+    $('itemView').classList.add('hidden');
+    $('stackView').classList.remove('hidden');
+    if (!sameItem) setStatus(null);
+    renderAll();
+    if (sameItem && exchange) loadExchange();
+    return;
+  }
+
+  $('stackView').classList.add('hidden');
+  $('itemView').classList.remove('hidden');
+
+  // Mismo objeto en otro idioma o divisa: se conservan selección, comparación y resultados.
+  if (sameItem && state) {
     state.item = data.item;
     const texts = new Map([...data.mods, ...data.pseudo].map((m) => [m.key, m.text]));
     for (const row of state.rows) if (texts.has(row.key)) row.text = texts.get(row.key);
@@ -88,6 +130,7 @@ function loadItem(data) {
 
   const { item } = data;
   const isUnique = item.rarity === 'unique';
+  const minMode = data.minMode || 'pct';
   state = {
     item,
     advanced: data.mods.some((m) => m.affix),
@@ -95,27 +138,32 @@ function loadItem(data) {
       ...data.mods.map((m) => ({
         ...m,
         enabled: Boolean(m.statId) && !isUnique && ['explicit', 'desecrated', 'fractured', 'crafted'].includes(m.type),
-        min: m.defaultMin ?? '',
+        min: m.mins[minMode] ?? '',
         max: '',
       })),
-      ...data.pseudo.map((p) => ({ ...p, pseudo: true, type: 'pseudo', enabled: false, min: p.defaultMin ?? '', max: '' })),
+      ...data.pseudo.map((p) => ({ ...p, pseudo: true, type: 'pseudo', enabled: false, min: p.mins[minMode] ?? '', max: '' })),
     ],
   };
   history = [];
   lastResult = null;
   shownListings = [];
 
-  $('empty').classList.add('hidden');
-  $('itemView').classList.remove('hidden');
   $('useBase').checked = isUnique || !item.category;
   $('useBase').disabled = isUnique || !item.baseType || !item.category;
   $('useIlvl').checked = false;
   $('ilvl').value = item.itemLevel ?? '';
+  $('useQuality').checked = false;
+  $('quality').value = item.quality ?? '';
+  $('useSockets').checked = false;
+  $('sockets').value = item.sockets ?? '';
+  $('corrupted').value = item.corrupted ? 'true' : 'false';
+  $('minMode').value = minMode;
   $('more').classList.add('hidden');
   $('openWeb').classList.add('hidden');
-  setStatus(null);
+  $('budget').textContent = '';
+  setStatus(data.autoSearch ? null : { key: 'status.pressSearch' });
   renderAll();
-  search();
+  if (data.autoSearch) search();
 }
 
 function renderItemHead() {
@@ -136,6 +184,9 @@ function renderItemHead() {
     b.disabled = !state.advanced;
     b.title = state.advanced ? '' : tr('quick.needAdvanced');
   });
+  const tierOption = $('minMode').querySelector('option[value="tier"]');
+  tierOption.disabled = !state.rows.some((r) => r.tierMin != null);
+  $('minMode').title = tierOption.disabled ? tr('min.tierHint') : '';
 }
 
 function renderMods() {
@@ -182,24 +233,31 @@ function quickSelect(mode) {
   renderMods();
 }
 
+function applyMinMode(mode) {
+  for (const row of state.rows) row.min = row.mins[mode] ?? '';
+  renderMods();
+  overlay.setConfig({ minMode: mode });
+}
+
 // ---------- Búsqueda ----------
 function currentSpec() {
   return {
     useBase: $('useBase').checked,
     ilvlMin: $('useIlvl').checked ? $('ilvl').value : null,
+    qualityMin: $('useQuality').checked ? $('quality').value : null,
+    socketsMin: $('useSockets').checked ? $('sockets').value : null,
+    corrupted: $('corrupted').value,
     onlineOnly: $('online').checked,
     stats: state.rows.filter((r) => r.enabled && r.statId).map((r) => ({ id: r.statId, min: r.min, max: r.max })),
   };
 }
 
+const OPTION_IDS = ['useBase', 'useIlvl', 'ilvl', 'useQuality', 'quality', 'useSockets', 'sockets', 'corrupted', 'online'];
+
 function snapshot() {
-  return {
-    rows: state.rows.map((r) => ({ key: r.key, enabled: r.enabled, min: r.min, max: r.max })),
-    useBase: $('useBase').checked,
-    useIlvl: $('useIlvl').checked,
-    ilvl: $('ilvl').value,
-    online: $('online').checked,
-  };
+  const opts = {};
+  for (const id of OPTION_IDS) opts[id] = $(id).type === 'checkbox' ? $(id).checked : $(id).value;
+  return { rows: state.rows.map((r) => ({ key: r.key, enabled: r.enabled, min: r.min, max: r.max })), opts };
 }
 
 function restore(snap) {
@@ -207,19 +265,14 @@ function restore(snap) {
     const row = state.rows.find((r) => r.key === s.key);
     if (row) Object.assign(row, { enabled: s.enabled, min: s.min, max: s.max });
   }
-  $('useBase').checked = snap.useBase;
-  $('useIlvl').checked = snap.useIlvl;
-  $('ilvl').value = snap.ilvl;
-  $('online').checked = snap.online;
+  for (const [id, v] of Object.entries(snap.opts)) {
+    if ($(id).type === 'checkbox') $(id).checked = v; else $(id).value = v;
+  }
   renderMods();
 }
 
-// La API ordena por precio ya convertido a una misma divisa, así que la
-// mediana es simplemente el anuncio del medio (en la divisa que pidió el vendedor).
-function summarize(listings) {
-  const priced = listings.filter((l) => l.price);
-  if (!priced.length) return { cheapest: null, median: null };
-  return { cheapest: priced[0].price, median: priced[Math.floor((priced.length - 1) / 2)].price };
+function showBudget(n) {
+  $('budget').textContent = n == null ? '' : tr('status.budget', { n });
 }
 
 async function search() {
@@ -233,8 +286,9 @@ async function search() {
     lastResult = result;
     shownListings = result.listings;
     const used = state.rows.filter((r) => r.enabled && r.statId).map((r) => ({ key: r.key, min: r.min, max: r.max }));
-    history.push({ snap, used, total: result.total, ...summarize(result.listings) });
-    setStatus(result.total ? null : { key: 'status.noResults' });
+    history.push({ snap, used, total: result.total, ...result.summary });
+    setStatus(!result.total ? { key: 'status.noResults' } : result.fromCache ? { key: 'status.cached' } : null);
+    showBudget(result.budget);
     renderCompare();
     renderResults();
   } catch (err) {
@@ -254,6 +308,7 @@ function renderCompare() {
   const tbody = $('compare').querySelector('tbody');
   tbody.replaceChildren();
   const textOf = (key) => (state.rows.find((r) => r.key === key) || { text: key }).text;
+  const fmt = (p) => (p ? money(p.value, p.currency) : '—');
   history.forEach((h, i) => {
     const prev = history[i - 1];
     const prevKeys = new Set(prev ? prev.used.map((u) => u.key) : []);
@@ -269,7 +324,7 @@ function renderCompare() {
       onclick: () => restore(h.snap),
     },
     el('td', {}, i + 1), el('td', {}, parts), el('td', {}, h.total >= 10000 ? '10000+' : h.total),
-    el('td', {}, h.cheapest ? formatPrice(h.cheapest) : '—'), el('td', {}, h.median ? formatPrice(h.median) : '—')));
+    el('td', {}, fmt(h.cheapest)), el('td', {}, fmt(h.median))));
   });
 }
 
@@ -285,9 +340,12 @@ function renderResults() {
   const box = $('results');
   box.replaceChildren();
   for (const l of shownListings) {
+    const approx = l.price && l.priceBase != null && l.price.currency !== baseCurrency
+      ? el('span', { class: 'approx' }, tr('listing.approx', { value: l.priceBase, currency: currencyName(baseCurrency) }))
+      : null;
     box.append(el('div', { class: 'listing' },
       el('div', { class: 'top' },
-        el('span', { class: 'price' }, formatPrice(l.price)),
+        el('span', { class: 'price' }, formatPrice(l.price), approx),
         el('span', { class: 'meta' }, [
           l.ilvl ? `iLvl ${l.ilvl}` : null, l.corrupted ? tr('item.corrupted') : null,
           timeAgo(l.indexed), l.account,
@@ -314,7 +372,7 @@ async function more() {
   }
 }
 
-// Vuelve a pedir los anuncios en pantalla en el idioma nuevo.
+// Vuelve a pedir los anuncios en pantalla (otro idioma o divisa). Usa la caché de main.
 async function refetchListings() {
   if (!lastResult || !shownListings.length) return;
   try {
@@ -327,14 +385,91 @@ async function refetchListings() {
   }
 }
 
+// ---------- Apilables ----------
+function renderStack() {
+  const { item, ninja } = current;
+  $('title').textContent = item.name;
+  $('stackName').textContent = item.name;
+  $('stackMeta').textContent = [item.categoryLabel, item.stackSize ? `×${item.stackSize}` : null].filter(Boolean).join(' · ');
+  const box = $('ninja');
+  if (!ninja) {
+    box.replaceChildren(el('div', { class: 'hint' }, tr('stack.noNinja')));
+  } else {
+    const others = Object.entries(ninja.unit).filter(([c]) => c !== baseCurrency && c !== item.staticId);
+    box.replaceChildren(
+      el('div', { class: 'hint' }, `${tr('stack.ninja')} · ${tr('stack.unit')}`),
+      el('div', { class: 'big' }, money(ninja.unit[baseCurrency], baseCurrency)),
+      el('div', { class: 'meta' }, others.map(([c, v]) => money(v, c)).join(' · ')),
+      item.stackSize > 1 && ninja.total != null
+        ? el('div', {}, tr('stack.total', { n: item.stackSize, value: money(ninja.total, baseCurrency) }))
+        : null,
+    );
+  }
+  renderOffers();
+}
+
+async function loadExchange() {
+  $('exchangeBtn').disabled = true;
+  setStatus({ key: 'status.searching' });
+  try {
+    exchange = await overlay.exchange();
+    setStatus(null);
+    renderOffers();
+  } catch (err) {
+    setStatus({ message: errorText(err), isError: true });
+  } finally {
+    $('exchangeBtn').disabled = false;
+  }
+}
+
+function renderOffers() {
+  const box = $('offers');
+  $('exchangeWeb').classList.toggle('hidden', !exchange);
+  if (!exchange) { box.replaceChildren(); return; }
+  if (!exchange.offers.length) { box.replaceChildren(el('p', { class: 'hint' }, tr('stack.noOffers'))); return; }
+  box.replaceChildren(
+    el('h3', {}, tr('stack.offersTitle')),
+    el('div', { class: 'results' }, exchange.offers.map((o) => el('div', { class: 'listing' },
+      el('div', { class: 'top' },
+        el('span', { class: 'price' }, money(o.per, o.currency),
+          o.perBase != null && o.currency !== baseCurrency
+            ? el('span', { class: 'approx' }, tr('listing.approx', { value: o.perBase, currency: currencyName(baseCurrency) }))
+            : null),
+        el('span', { class: 'meta' }, [tr('stack.stock', { n: o.stock }), timeAgo(o.indexed), o.account].filter(Boolean).join(' · ')))))),
+  );
+}
+
+// ---------- Historial ----------
+async function loadHistory() {
+  const entries = await overlay.getHistory();
+  const tbody = $('historyTable').querySelector('tbody');
+  const date = new Intl.DateTimeFormat(lang, { dateStyle: 'short', timeStyle: 'short' });
+  tbody.replaceChildren(...entries.map((e) => el('tr', {},
+    el('td', {}, e.time ? date.format(new Date(e.time)) : ''),
+    el('td', {}, e.name, e.base && e.base !== e.name ? el('div', { class: 'hint' }, e.base) : null),
+    el('td', { class: 'num' }, e.listings == null ? '—' : e.listings >= 10000 ? '10000+' : e.listings),
+    el('td', { class: 'num' }, money(e.cheapest, e.currency)),
+    el('td', { class: 'num' }, money(e.median, e.currency)))));
+  $('historyEmpty').classList.toggle('hidden', entries.length > 0);
+  $('historyTable').classList.toggle('hidden', entries.length === 0);
+}
+
 // ---------- Ajustes ----------
 async function loadSettings() {
   const cfg = await overlay.getConfig();
   lang = cfg.lang;
   hotkey = cfg.hotkey;
+  baseCurrency = cfg.baseCurrency;
+  for (const c of cfg.currencies) currencyNames[c.id] = currencyNames[c.id] || c.label;
   $('lang').replaceChildren(...cfg.langs.map((l) => el('option', { value: l.id, selected: l.id === cfg.lang }, l.label)));
   $('league').replaceChildren(...cfg.leagues.map((l) => el('option', { value: l, selected: l === cfg.league }, l)));
+  $('baseCurrency').replaceChildren(...cfg.currencies.map((c) => el('option', { value: c.id, selected: c.id === cfg.baseCurrency }, c.label)));
+  $('position').value = cfg.position;
+  $('autoSearch').checked = cfg.autoSearch;
+  $('focusOnShow').checked = cfg.focusOnShow;
+  $('restoreClipboard').checked = cfg.restoreClipboard;
   $('contact').value = cfg.contact || '';
+  showBudget(cfg.budget);
   renderAll();
 }
 
@@ -346,8 +481,12 @@ overlay.onError((info) => setStatus({ message: info.message, isError: true }));
 $('search').addEventListener('click', search);
 $('more').addEventListener('click', more);
 $('openWeb').addEventListener('click', () => lastResult && overlay.openUrl(lastResult.url));
+$('exchangeBtn').addEventListener('click', loadExchange);
+$('exchangeWeb').addEventListener('click', () => exchange && overlay.openUrl(exchange.url));
 $('clearCompare').addEventListener('click', () => { history = []; renderCompare(); });
+$('minMode').addEventListener('change', (e) => applyMinMode(e.target.value));
 document.querySelectorAll('[data-select]').forEach((b) => b.addEventListener('click', () => quickSelect(b.dataset.select)));
+document.querySelectorAll('.tab').forEach((b) => b.addEventListener('click', () => showTab(b.dataset.tab)));
 $('close').addEventListener('click', () => overlay.hide());
 $('pin').addEventListener('click', (e) => {
   const on = !e.currentTarget.classList.contains('active');
@@ -361,12 +500,43 @@ $('lang').addEventListener('change', async (e) => {
   renderAll(); // la interfaz cambia ya; los modificadores llegan traducidos desde main
   await overlay.setConfig({ lang });
 });
+$('baseCurrency').addEventListener('change', (e) => {
+  baseCurrency = e.target.value;
+  overlay.setConfig({ baseCurrency }); // main rehace el objeto y los precios en la nueva divisa
+});
+$('position').addEventListener('change', (e) => overlay.setConfig({ position: e.target.value }));
+for (const id of ['autoSearch', 'focusOnShow', 'restoreClipboard']) {
+  $(id).addEventListener('change', (e) => overlay.setConfig({ [id]: e.target.checked }));
+}
 $('contact').addEventListener('change', (e) => overlay.setConfig({ contact: e.target.value.trim() }));
 $('quit').addEventListener('click', () => overlay.quit());
+$('exportHistory').addEventListener('click', async () => {
+  try {
+    const file = await overlay.exportHistory();
+    if (file) setStatus({ key: 'history.exported', params: { path: file } });
+  } catch (err) {
+    setStatus({ message: errorText(err), isError: true });
+  }
+});
+// Doble clic para confirmar: un diálogo nativo quitaría el foco y ocultaría la ventana.
+let clearArmed = null;
+$('clearHistory').addEventListener('click', async (e) => {
+  const btn = e.currentTarget;
+  if (!clearArmed) {
+    btn.textContent = tr('history.confirmClear');
+    clearArmed = setTimeout(() => { clearArmed = null; btn.textContent = tr('history.clear'); }, 4000);
+    return;
+  }
+  clearTimeout(clearArmed);
+  clearArmed = null;
+  btn.textContent = tr('history.clear');
+  await overlay.clearHistory();
+  loadHistory();
+});
 
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') overlay.hide();
-  else if (e.key === 'Enter' && state && !e.target.matches('select')) search();
+  else if (e.key === 'Enter' && tab === 'item' && state && !e.target.matches('select, button')) search();
 });
 
 applyStaticTexts();

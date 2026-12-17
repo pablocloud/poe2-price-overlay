@@ -85,3 +85,19 @@ table.compare { width: 100%; border-collapse: collapse; font-size: 11px; }
 .listing ul { margin: 4px 0 0; padding-left: 16px; font-size: 11px; }
 .listing li.implicit { color: var(--implicit); } .listing li.rune, .listing li.desecrated { color: var(--gold); }
 .summary { font-size: 12px; }
+
+/* ---- v0.2 ---- */
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+fieldset { border: 1px solid var(--line); border-radius: 4px; padding: 6px 8px; display: grid; gap: 4px; }
+legend { color: var(--muted); font-size: 11px; padding: 0 4px; }
+.panel label.check { display: flex; gap: 6px; align-items: center; }
+.tabs { display: flex; gap: 2px; padding: 4px 8px 0; background: #0f0c09; border-bottom: 1px solid var(--line); }
+.tab { border-radius: 4px 4px 0 0; border-bottom: none; background: none; color: var(--muted); }
+.tab.active { background: var(--bg); color: var(--gold); border-color: var(--line); }
+.push { margin-left: auto; }
+.quick label { display: flex; gap: 4px; align-items: center; font-size: 11px; }
+.listing .approx { color: var(--muted); font-size: 11px; font-weight: 400; margin-left: 6px; }
+.rarity-currency { color: #aa9e82; }
+.ninja { background: var(--panel); border: 1px solid var(--line); border-radius: 4px; padding: 8px; margin-bottom: 10px; display: grid; gap: 4px; }
+.ninja .big { color: var(--gold); font-size: 16px; font-weight: 700; }
+.compare td.num, .compare th.num { text-align: right; }

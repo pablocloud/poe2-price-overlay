@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const path = require('node:path');
 const { parseItem, looksLikeItem } = require('../src/parser');
 const { StatIndex, computePseudo } = require('../src/stats');
-const { buildQuery, categoryFor, resolveBaseType } = require('../src/query');
+const { buildQuery, categoryFor, resolveBaseType, defaultMin } = require('../src/query');
 
 const stats = new StatIndex(require(path.join(__dirname, 'fixtures/stats.json')).result);
 
@@ -79,8 +79,12 @@ test('Ctrl+Alt+C: prefijos, sufijos, rangos e implícitos', () => {
   ]);
   assert.equal(mods[0].stat.id.split('.')[0], 'implicit');
   assert.equal(mods[1].tier, 5);
-  const pseudo = computePseudo(mods);
-  assert.deepEqual(pseudo.map((p) => [p.id, p.value]), [['pseudo.pseudo_total_elemental_resistance', 68]]);
+  assert.equal(mods[1].tierMin, 80);
+  const pseudo = computePseudo(mods, item.rarity);
+  assert.deepEqual(pseudo.map((p) => [p.id, p.value]), [
+    ['pseudo.pseudo_total_elemental_resistance', 68],
+    ['pseudo.pseudo_number_of_empty_prefix_mods', 2],
+  ]);
 });
 
 test('elige stat local en armaduras y "reduced" se invierte', () => {
@@ -113,4 +117,47 @@ test('construye la consulta de trade', () => {
   const unique = buildQuery({ item: { rarity: 'unique', name: 'Goldrim', baseType: 'Felt Cap' }, stats: [] });
   assert.equal(unique.query.name, 'Goldrim');
   assert.equal(unique.query.type, 'Felt Cap');
+});
+
+test('totales de atributos y resistencia con caos', () => {
+  const item = parseItem(`Item Class: Amulets
+Rarity: Rare
+X
+Gold Amulet
+--------
+Item Level: 80
+--------
++10 to Strength
++5 to all Attributes
++20% to Fire Resistance
++15% to Chaos Resistance
+`);
+  const pseudo = Object.fromEntries(computePseudo(stats.matchItem(item, 'accessory.amulet'), 'rare').map((p) => [p.id, p.value]));
+  assert.equal(pseudo['pseudo.pseudo_total_strength'], 15);
+  assert.equal(pseudo['pseudo.pseudo_total_resistance'], 35);
+  assert.equal(pseudo['pseudo.pseudo_total_dexterity'], undefined);
+});
+
+test('lee calidad, engarces y tamaño de pila', () => {
+  const item = parseItem('Item Class: Helmets\nRarity: Rare\nA\nB\n--------\nQuality: +12% (augmented)\n--------\nSockets: S S \n--------\nItem Level: 70\n');
+  assert.equal(item.quality, 12);
+  assert.equal(item.sockets, 2);
+  const orb = parseItem('Item Class: Stackable Currency\nRarity: Currency\nExalted Orb\n--------\nStack Size: 1,234/5000\n');
+  assert.equal(orb.typeLine, 'Exalted Orb');
+  assert.equal(orb.stackSize, 1234);
+});
+
+test('filtros extra y modos de mínimo', () => {
+  const body = buildQuery({
+    item: { rarity: 'rare', category: 'armour.helmet' },
+    qualityMin: 10, socketsMin: 2, corrupted: 'false', stats: [],
+  });
+  assert.deepEqual(body.query.filters.type_filters.filters.quality, { min: 10 });
+  assert.deepEqual(body.query.filters.equipment_filters, { filters: { rune_sockets: { min: 2 } } });
+  assert.deepEqual(body.query.filters.misc_filters, { filters: { corrupted: { option: 'false' } } });
+  assert.equal(buildQuery({ item: { rarity: 'rare' }, corrupted: 'any', stats: [] }).query.filters.misc_filters, undefined);
+  assert.equal(defaultMin(83), 74);
+  assert.equal(defaultMin(83, 'tier', 80), 80);
+  assert.equal(defaultMin(83, 'tier', null), 74);
+  assert.equal(defaultMin(83, 'exact'), 83);
 });

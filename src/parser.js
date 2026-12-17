@@ -10,6 +10,8 @@ const LABEL = {
   rarity: /^(?:Rarity|Rareza):\s*(.+)$/i,
   itemLevel: /^(?:Item Level|Nivel de objeto):\s*(\d+)/i,
   quality: /^(?:Quality|Calidad)[^:]*:\s*\+?(\d+)%/i,
+  sockets: /^(?:Sockets|Engarces|Ranuras):\s*(.+)$/i,
+  stackSize: /^(?:Stack Size|Tamaño de la pila):\s*([\d.,]+)\s*\//i,
   requires: /^(?:Requires|Requirements|Requisitos|Requiere)\b/i,
 };
 
@@ -66,12 +68,24 @@ function parseAdvancedHeader(inner) {
   };
 }
 
+const NUM_WITH_RANGE = /([+-]?\d+(?:\.\d+)?)(?:\(([+-]?\d+(?:\.\d+)?)-([+-]?\d+(?:\.\d+)?)\))?/g;
+
 // Quita los rangos que añade Ctrl+Alt+C: "+83(80-99) to" -> "+83 to"
 function stripRanges(line) {
   return line.replace(/(\d)\((?:[+-]?\d+(?:\.\d+)?)-(?:[+-]?\d+(?:\.\d+)?)\)/g, '$1');
 }
 
+// Rango del tier de cada número: "+83(80-99)" -> [{min: 80, max: 99}]; sin rango -> null.
+function extractRanges(line) {
+  const out = [];
+  for (const m of line.matchAll(NUM_WITH_RANGE)) {
+    out.push(m[2] !== undefined ? { min: Number(m[2]), max: Number(m[3]) } : null);
+  }
+  return out;
+}
+
 function parseModLine(raw) {
+  const ranges = extractRanges(raw.trim());
   let text = cleanMarkup(stripRanges(raw.trim()));
   let type = 'explicit';
   const tag = text.match(/\s*\(([^()]+)\)$/);
@@ -82,7 +96,7 @@ function parseModLine(raw) {
       text = text.slice(0, tag.index).trim();
     }
   }
-  return { text, type };
+  return { text, type, ranges: ranges.some(Boolean) ? ranges : null };
 }
 
 function isPropertyLine(line) {
@@ -114,6 +128,8 @@ function parseItem(text) {
     typeLine: null,
     itemLevel: null,
     quality: null,
+    sockets: null,
+    stackSize: null,
     corrupted: false,
     unidentified: false,
     mirrored: false,
@@ -147,6 +163,8 @@ function parseItem(text) {
       let m;
       if ((m = line.match(LABEL.itemLevel))) { item.itemLevel = Number(m[1]); hasMeta = true; }
       else if ((m = line.match(LABEL.quality))) { item.quality = Number(m[1]); }
+      else if ((m = line.match(LABEL.sockets))) { item.sockets = m[1].trim().split(/[\s-]+/).filter(Boolean).length; }
+      else if ((m = line.match(LABEL.stackSize))) { item.stackSize = Number(m[1].replace(/[.,]/g, '')); hasMeta = true; }
       for (const [flag, re] of Object.entries(FLAGS)) {
         if (re.test(line)) { item[flag] = true; hasMeta = true; }
       }

@@ -70,7 +70,15 @@ function buildQuery(spec) {
 
   const ilvl = cleanNumber(spec.ilvlMin);
   if (ilvl !== undefined) typeFilters.ilvl = { min: ilvl };
+  const quality = cleanNumber(spec.qualityMin);
+  if (quality !== undefined) typeFilters.quality = { min: quality };
   if (Object.keys(typeFilters).length) query.filters.type_filters = { filters: typeFilters };
+
+  const sockets = cleanNumber(spec.socketsMin);
+  if (sockets !== undefined) query.filters.equipment_filters = { filters: { rune_sockets: { min: sockets } } };
+  if (spec.corrupted === 'true' || spec.corrupted === 'false') {
+    query.filters.misc_filters = { filters: { corrupted: { option: spec.corrupted } } };
+  }
 
   for (const s of spec.stats || []) {
     const value = {};
@@ -86,11 +94,25 @@ function buildQuery(spec) {
   return { query, sort: { price: 'asc' } };
 }
 
-// Mínimo por defecto: un 10 % por debajo del valor del objeto.
-function defaultMin(value) {
+// Mínimo por defecto según el modo elegido:
+//  pct   -> un 10 % por debajo del valor del objeto
+//  tier  -> suelo del tier (si se copió con Ctrl+Alt+C), si no como pct
+//  exact -> el valor del objeto
+function defaultMin(value, mode = 'pct', tierMin = null) {
   if (value == null || value <= 0) return null;
+  if (mode === 'exact') return value;
+  if (mode === 'tier' && tierMin != null) return tierMin;
   if (value < 10) return Math.floor(value);
   return Math.floor(value * 0.9);
 }
 
-module.exports = { buildQuery, categoryFor, resolveBaseType, defaultMin, CATEGORY_BY_CLASS };
+// Mercado de cambio a granel: ofertas que venden `want` a cambio de `have`.
+function buildExchangeQuery(want, have) {
+  return {
+    query: { status: { option: 'online' }, have: [].concat(have), want: [].concat(want) },
+    sort: { have: 'asc' },
+    engine: 'new',
+  };
+}
+
+module.exports = { buildQuery, buildExchangeQuery, categoryFor, resolveBaseType, defaultMin, CATEGORY_BY_CLASS };

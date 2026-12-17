@@ -26,12 +26,31 @@ class RateLimitError extends TradeError {
 
 class RateLimiter {
   constructor() {
-    this.policies = new Map(); // nombre -> {rules:[{max, period}], log:[ms], blockedUntil}
+    // nombre -> {rules:[{max, period}], log:[ms], server:{period:{hits, at}}, blockedUntil}
+    this.policies = new Map();
   }
 
   policy(name) {
-    if (!this.policies.has(name)) this.policies.set(name, { rules: [], log: [], blockedUntil: 0 });
+    if (!this.policies.has(name)) this.policies.set(name, { rules: [], log: [], server: {}, blockedUntil: 0 });
     return this.policies.get(name);
+  }
+
+  // Peticiones en la ventana de una regla. El servidor cuenta todas las de tu IP
+  // (también la web de trade u otras herramientas): su último recuento vale como
+  // mínimo, más lo que hayamos hecho después, hasta que esa ventana caduque.
+  usage(p, rule, now) {
+    const start = now - rule.period * 1000;
+    const local = p.log.filter((t) => t > start);
+    const s = p.server[rule.period];
+    if (!s || s.at <= start) return { count: local.length, expires: local };
+    const after = local.filter((t) => t > s.at);
+    const count = Math.max(local.length, s.hits + after.length);
+    // Si manda el recuento del servidor, no sabemos cuándo caduca cada petición:
+    // se supone que todas al final de la ventana del recuento (lo más prudente).
+    const expires = count > local.length
+      ? [...Array(count - after.length).fill(s.at), ...after]
+      : local;
+    return { count, expires };
   }
 
   // Milisegundos que hay que esperar antes de la próxima petición.
@@ -39,16 +58,23 @@ class RateLimiter {
     const p = this.policy(name);
     let wait = Math.max(0, p.blockedUntil - now);
     for (const rule of p.rules) {
-      const windowStart = now - rule.period * 1000;
-      const inWindow = p.log.filter((t) => t > windowStart);
+      const { count, expires } = this.usage(p, rule, now);
       // Margen de 1 petición para no rozar el límite.
       const allowed = Math.max(1, rule.max - 1);
-      if (inWindow.length >= allowed) {
-        const oldest = inWindow[inWindow.length - allowed];
+      if (count >= allowed) {
+        const oldest = expires[count - allowed];
         wait = Math.max(wait, oldest + rule.period * 1000 - now + 50);
       }
     }
     return wait;
+  }
+
+  // Peticiones que aún se pueden hacer sin esperar (null si aún no conocemos los límites).
+  budget(name, now = Date.now()) {
+    const p = this.policy(name);
+    if (!p.rules.length) return null;
+    if (p.blockedUntil > now) return 0;
+    return Math.max(0, Math.min(...p.rules.map((rule) => Math.max(1, rule.max - 1) - this.usage(p, rule, now).count)));
   }
 
   record(name, now = Date.now()) {
@@ -70,8 +96,10 @@ class RateLimiter {
     const state = headers.get('x-rate-limit-ip-state');
     if (state) {
       for (const r of state.split(',')) {
-        const restricted = Number(r.split(':')[2]);
+        const [hits, period, restricted] = r.split(':').map(Number);
         if (restricted > 0) p.blockedUntil = Math.max(p.blockedUntil, now + restricted * 1000);
+        // El recuento del servidor ya incluye la petición que acabamos de hacer.
+        p.server[period] = { hits, at: now };
       }
     }
     const retry = Number(headers.get('retry-after'));
@@ -125,6 +153,14 @@ class TradeClient {
   // Se busca en la web del idioma del juego (los nombres de base van en ese idioma)...
   search(lang, league, body) {
     return this.request('search', lang, `/api/trade2/search/poe2/${encodeURIComponent(league)}`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    });
+  }
+
+  // Mercado de cambio a granel (divisas, runas, esencias...).
+  exchange(lang, league, body) {
+    return this.request('exchange', lang, `/api/trade2/exchange/poe2/${encodeURIComponent(league)}`, {
       method: 'POST',
       body: JSON.stringify(body),
     });

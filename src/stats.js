@@ -30,6 +30,15 @@ function modValue(text) {
   return nums[0];
 }
 
+// Suelo del tier (Ctrl+Alt+C): con dos números ("Adds 4-6 to 9-12") la media de los mínimos.
+function tierMin(ranges, stat) {
+  if (!ranges || (stat && stat.negate)) return null;
+  const mins = ranges.filter(Boolean).map((r) => Math.min(r.min, r.max));
+  if (mins.length !== ranges.length || mins.length === 0) return null;
+  if (mins.length === 2) return Math.round(((mins[0] + mins[1]) / 2) * 10) / 10;
+  return mins[0];
+}
+
 const SWAPS = [
   [/ reduced /, ' increased '], [/ increased /, ' reduced '],
   [/ less /, ' more '], [/ more /, ' less '],
@@ -122,7 +131,7 @@ class StatIndex {
         }
         let value = modValue(text);
         if (stat && stat.negate && value != null) value = -value;
-        matched.push({ ...mod, text, value, stat, negate: Boolean(stat && stat.negate) });
+        matched.push({ ...mod, text, value, tierMin: tierMin(mod.ranges, stat), stat, negate: Boolean(stat && stat.negate) });
       }
       if (matched.some((m) => m.stat) || matched.some((m) => m.advanced)) mods.push(...matched);
     }
@@ -132,20 +141,54 @@ class StatIndex {
 
 // Totales "pseudo" útiles para comparar. Se comparan por ID de stat (sin el
 // prefijo de tipo), así funcionan con el juego en cualquier idioma.
+const FIRE = 'stat_3372524247';
+const COLD = 'stat_4220027924';
+const LIGHTNING = 'stat_1671376347';
+const CHAOS = 'stat_2923486259';
+const ALL_ELE = 'stat_2901986750';
+const FIRE_COLD = 'stat_2915988346';
+const FIRE_LIGHT = 'stat_3441501978';
+const COLD_LIGHT = 'stat_4277795662';
+const FIRE_CHAOS = 'stat_378817135';
+const COLD_CHAOS = 'stat_3393628375';
+const LIGHT_CHAOS = 'stat_3465022881';
+const STR = 'stat_4080418644';
+const DEX = 'stat_3261801346';
+const INT = 'stat_328541901';
+const ALL_ATTR = ['stat_1379411836', 'stat_2897413282'];
+const STR_DEX = 'stat_538848803';
+const STR_INT = 'stat_1535626285';
+const DEX_INT = 'stat_2300185227';
+
+const attrParts = (own, hybrids) => Object.fromEntries([[own, 1], ...ALL_ATTR.map((a) => [a, 1]), ...hybrids.map((h) => [h, 1])]);
+
 const PSEUDO_RULES = [
   { id: 'pseudo.pseudo_total_life', parts: { stat_3299347043: 1 } },
   {
     id: 'pseudo.pseudo_total_elemental_resistance',
     parts: {
-      stat_3372524247: 1, stat_4220027924: 1, stat_1671376347: 1, stat_2901986750: 3,
-      stat_2915988346: 2, stat_3441501978: 2, stat_4277795662: 2,
+      [FIRE]: 1, [COLD]: 1, [LIGHTNING]: 1, [ALL_ELE]: 3, [FIRE_COLD]: 2, [FIRE_LIGHT]: 2, [COLD_LIGHT]: 2,
+      [FIRE_CHAOS]: 1, [COLD_CHAOS]: 1, [LIGHT_CHAOS]: 1,
     },
   },
-  { id: 'pseudo.pseudo_total_chaos_resistance', parts: { stat_2923486259: 1 } },
+  {
+    id: 'pseudo.pseudo_total_resistance',
+    parts: {
+      [FIRE]: 1, [COLD]: 1, [LIGHTNING]: 1, [CHAOS]: 1, [ALL_ELE]: 3, [FIRE_COLD]: 2, [FIRE_LIGHT]: 2,
+      [COLD_LIGHT]: 2, [FIRE_CHAOS]: 2, [COLD_CHAOS]: 2, [LIGHT_CHAOS]: 2,
+    },
+  },
+  { id: 'pseudo.pseudo_total_chaos_resistance', parts: { [CHAOS]: 1, [FIRE_CHAOS]: 1, [COLD_CHAOS]: 1, [LIGHT_CHAOS]: 1 } },
+  { id: 'pseudo.pseudo_total_strength', parts: attrParts(STR, [STR_DEX, STR_INT]) },
+  { id: 'pseudo.pseudo_total_dexterity', parts: attrParts(DEX, [STR_DEX, DEX_INT]) },
+  { id: 'pseudo.pseudo_total_intelligence', parts: attrParts(INT, [STR_INT, DEX_INT]) },
 ];
 
-// Solo se ofrece un total cuando suma dos o más líneas del objeto.
-function computePseudo(mods) {
+const MAX_AFFIXES = { rare: 3, magic: 1 };
+
+// Totales que suman dos o más líneas del objeto, y huecos libres de prefijo/sufijo
+// (solo si se copió con Ctrl+Alt+C, que es cuando se sabe qué es cada afijo).
+function computePseudo(mods, rarity) {
   const out = [];
   for (const rule of PSEUDO_RULES) {
     let total = 0;
@@ -155,7 +198,18 @@ function computePseudo(mods) {
       const factor = rule.parts[mod.stat.id.split('.').pop()];
       if (factor) { total += mod.value * factor; hits++; }
     }
-    if (hits >= 2) out.push({ id: rule.id, value: total });
+    // La resistencia total solo aporta si hay caos (si no, es igual a la elemental).
+    const dup = rule.id === 'pseudo.pseudo_total_resistance'
+      && out.some((p) => p.id === 'pseudo.pseudo_total_elemental_resistance' && p.value === total);
+    if (hits >= 2 && !dup) out.push({ id: rule.id, value: total });
+  }
+  const max = MAX_AFFIXES[rarity];
+  if (max && mods.some((m) => m.affix)) {
+    const count = (affix) => new Set(mods.filter((m) => m.affix === affix).map((m) => m.modName || m.text)).size;
+    const freePrefix = max - count('prefix');
+    const freeSuffix = max - count('suffix');
+    if (freePrefix > 0) out.push({ id: 'pseudo.pseudo_number_of_empty_prefix_mods', value: freePrefix, exact: true });
+    if (freeSuffix > 0) out.push({ id: 'pseudo.pseudo_number_of_empty_suffix_mods', value: freeSuffix, exact: true });
   }
   return out;
 }
