@@ -8,14 +8,16 @@
 <body>
   <!-- data-i18n: texto; data-i18n-title / data-i18n-placeholder: atributos (ver src/i18n.js) -->
   <header class="titlebar" data-tauri-drag-region>
-    <div class="title" id="title" data-i18n="appTitle" data-tauri-drag-region></div>
+    <nav class="tabs" data-tauri-drag-region>
+      <button id="tabItem" class="tab active" data-tab="item" data-i18n="tab.item"></button>
+      <button id="tabHistory" class="tab" data-tab="history" data-i18n="tab.history"></button>
+    </nav>
     <div class="actions">
       <button id="pin" class="icon" data-i18n-title="btn.pin">📌</button>
       <button id="settingsBtn" class="icon" data-i18n-title="btn.settings">⚙</button>
       <button id="close" class="icon" data-i18n-title="btn.close">✕</button>
     </div>
   </header>
-
   <section id="settings" class="panel hidden">
     <div class="grid2">
       <label><span data-i18n="settings.language"></span> <select id="lang"></select></label>
@@ -41,10 +43,6 @@
     <button id="quit" class="danger" data-i18n="settings.quit"></button>
   </section>
 
-  <nav class="tabs">
-    <button id="tabItem" class="tab active" data-tab="item" data-i18n="tab.item"></button>
-    <button id="tabHistory" class="tab" data-tab="history" data-i18n="tab.history"></button>
-  </nav>
 
   <main id="main">
     <div id="status" class="status hidden"></div>
@@ -58,60 +56,68 @@
       <!-- Equipo: búsqueda por afijos -->
       <div id="itemView" class="hidden">
         <div class="item-head">
-          <div id="itemName" class="item-name"></div>
-          <div id="itemBase" class="item-base"></div>
+          <span id="itemName" class="item-name"></span>
+          <span id="itemBase" class="item-base"></span>
           <div id="itemMeta" class="item-meta"></div>
         </div>
 
-        <div class="options">
-          <label><input type="checkbox" id="useBase"> <span id="useBaseLabel"></span></label>
-          <label><input type="checkbox" id="online" checked> <span data-i18n="opt.online"></span></label>
-          <label><input type="checkbox" id="useIlvl"> <span data-i18n="opt.ilvl"></span> <input type="number" id="ilvl" class="num"></label>
-          <label><input type="checkbox" id="useQuality"> <span data-i18n="opt.quality"></span> <input type="number" id="quality" class="num"></label>
-          <label><input type="checkbox" id="useSockets"> <span data-i18n="opt.sockets"></span> <input type="number" id="sockets" class="num"></label>
-          <label><span data-i18n="opt.corrupted"></span>
-            <select id="corrupted">
-              <option value="any" data-i18n="opt.any"></option>
-              <option value="true" data-i18n="opt.yes"></option>
-              <option value="false" data-i18n="opt.no"></option>
-            </select>
-          </label>
-        </div>
-
-        <div class="quick">
-          <button data-select="all" data-i18n="quick.all"></button>
-          <button data-select="none" data-i18n="quick.none"></button>
-          <button data-select="prefix" data-i18n="quick.prefix"></button>
-          <button data-select="suffix" data-i18n="quick.suffix"></button>
-          <label class="push"><span data-i18n="opt.minMode"></span>
-            <select id="minMode">
-              <option value="pct" data-i18n="min.pct"></option>
-              <option value="tier" data-i18n="min.tier"></option>
-              <option value="exact" data-i18n="min.exact"></option>
-            </select>
-          </label>
+        <!-- Lo importante: precio más barato y mediana de la última búsqueda -->
+        <div id="priceCard" class="price-card idle">
+          <div class="price-cols">
+            <div><div class="label" data-i18n="compare.cheapest"></div><div id="priceMin" class="value">—</div></div>
+            <div><div class="label" data-i18n="price.median"></div><div id="priceMed" class="value">—</div></div>
+          </div>
+          <div id="priceInfo" class="price-info"></div>
         </div>
 
         <div id="mods" class="mods"></div>
 
-        <div class="search-row">
-          <button id="search" class="primary"><span data-i18n="search.button"></span> <span class="hint" data-i18n="search.hint"></span></button>
-          <button id="openWeb" class="link hidden" data-i18n="search.openWeb"></button>
-          <span id="budget" class="hint push"></span>
-        </div>
+        <details id="filters" class="filters">
+          <summary><span data-i18n="filters.title"></span> <span id="filtersSummary" class="hint"></span></summary>
+          <div class="options">
+            <label><input type="checkbox" id="useBase"> <span id="useBaseLabel"></span></label>
+            <label><input type="checkbox" id="online" checked> <span data-i18n="opt.online"></span></label>
+            <label><input type="checkbox" id="useIlvl"> <span data-i18n="opt.ilvl"></span> <input type="number" id="ilvl" class="num"></label>
+            <label><input type="checkbox" id="useQuality"> <span data-i18n="opt.quality"></span> <input type="number" id="quality" class="num"></label>
+            <label><input type="checkbox" id="useSockets"> <span data-i18n="opt.sockets"></span> <input type="number" id="sockets" class="num"></label>
+            <label><span data-i18n="opt.corrupted"></span>
+              <select id="corrupted">
+                <option value="any" data-i18n="opt.any"></option>
+                <option value="true" data-i18n="opt.yes"></option>
+                <option value="false" data-i18n="opt.no"></option>
+              </select>
+            </label>
+          </div>
+          <div class="quick">
+            <button data-select="all" data-i18n="quick.all"></button>
+            <button data-select="none" data-i18n="quick.none"></button>
+            <button data-select="prefix" data-i18n="quick.prefix"></button>
+            <button data-select="suffix" data-i18n="quick.suffix"></button>
+          </div>
+          <div class="quick">
+            <label><span data-i18n="opt.minMode"></span>
+              <select id="minMode">
+                <option value="pct" data-i18n="min.pct"></option>
+                <option value="tier" data-i18n="min.tier"></option>
+                <option value="exact" data-i18n="min.exact"></option>
+              </select>
+            </label>
+            <label><input type="checkbox" id="showMax"> <span data-i18n="mods.showMax"></span></label>
+          </div>
+        </details>
 
         <div id="compareWrap" class="hidden">
           <h3><span data-i18n="compare.title"></span> <button id="clearCompare" class="mini" data-i18n="compare.clear"></button></h3>
           <table id="compare" class="compare">
             <thead><tr>
-              <th data-i18n="compare.num"></th><th data-i18n="compare.used"></th><th data-i18n="compare.listings"></th>
-              <th data-i18n="compare.cheapest"></th><th data-i18n="compare.median"></th>
+              <th data-i18n="compare.num"></th><th data-i18n="compare.used"></th><th class="num" data-i18n="compare.listings"></th>
+              <th class="num" data-i18n="compare.cheapest"></th><th class="num" data-i18n="price.median"></th>
             </tr></thead>
             <tbody></tbody>
           </table>
-          <p class="hint" data-i18n="compare.hint"></p>
         </div>
 
+        <h3 id="resultsTitle" class="hidden" data-i18n="results.title"></h3>
         <div id="results" class="results"></div>
         <button id="more" class="hidden" data-i18n="search.more"></button>
       </div>
@@ -146,6 +152,12 @@
       <p id="historyEmpty" class="hint hidden" data-i18n="history.empty"></p>
     </section>
   </main>
+
+  <footer id="searchBar" class="search-bar hidden">
+    <button id="search" class="primary"><span data-i18n="search.button"></span> <kbd>Enter</kbd></button>
+    <button id="openWeb" class="link hidden" data-i18n="search.openWeb"></button>
+    <span id="budget" class="hint push"></span>
+  </footer>
   <script src="errors.js"></script>
   <!-- Módulos compartidos con las pruebas de Node (quedan en window.POE / window.I18N) -->
   <script src="../i18n.js"></script>

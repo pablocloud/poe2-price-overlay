@@ -47,7 +47,9 @@
     const listed = await until(() => $$('#results .listing').length > 0 || $('#status.error'));
     check('la búsqueda devuelve anuncios', listed && !$('#status.error'), $('#status.error') ? statusText() : '');
     check('modificadores traducidos', $('#mods').innerText.includes('a la vida máxima'));
-    check('prefijos y sufijos separados', $$('.badge.prefix').length === 1 && $$('.badge.suffix').length === 3);
+    check('prefijos y sufijos separados', $$('.mod.prefix').length === 1 && $$('.mod.suffix').length === 3);
+    check('precio destacado en la tarjeta', /\d/.test($('#priceMin').textContent) && /\d/.test($('#priceMed').textContent),
+      `${$('#priceMin').textContent} / ${$('#priceMed').textContent}`);
     check('huecos libres de prefijo', $$('.mod .text').some((n) => /prefij/i.test(n.textContent)));
     check('fila de comparación', $$('#compare tbody tr').length === 1);
     check('búsquedas disponibles visibles', /\d/.test($('#budget').textContent), $('#budget').textContent);
@@ -61,7 +63,7 @@
     change('#minMode', 'pct');
     $('#search').click();
     await until(() => $$('#compare tbody tr').length === 2);
-    check('búsqueda repetida desde caché', statusText().includes('caché'), statusText());
+    check('búsqueda repetida desde caché', $('#priceInfo').textContent.includes('caché'), $('#priceInfo').textContent);
 
     // 4. Cambio de idioma con el objeto abierto.
     change('#lang', 'en');
