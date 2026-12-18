@@ -6,16 +6,28 @@ const os = require('node:os');
 const path = require('node:path');
 const { History, toCSV } = require('../src/history');
 
-test('guarda, actualiza y recarga el historial', () => {
+function fileStorage(file) {
+  return {
+    read: async () => (fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : null),
+    write: async (text) => fs.writeFileSync(file, text),
+  };
+}
+
+test('guarda, actualiza y recarga el historial', async () => {
   const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'hist-')), 'h.json');
-  const h = new History(file);
-  h.upsert('a', { name: 'Uno', median: 5 });
-  h.upsert('b', { name: 'Dos' });
-  h.upsert('a', { median: 7 });
+  const h = await new History(fileStorage(file)).load();
+  await h.upsert('a', { name: 'Uno', median: 5 });
+  await h.upsert('b', { name: 'Dos' });
+  await h.upsert('a', { median: 7 });
   assert.deepEqual(h.list().map((e) => [e.id, e.name, e.median]), [['a', 'Uno', 7], ['b', 'Dos', undefined]]);
-  assert.equal(new History(file).list().length, 2);
-  h.clear();
-  assert.equal(new History(file).list().length, 0);
+  assert.equal((await new History(fileStorage(file)).load()).list().length, 2);
+  await h.clear();
+  assert.equal((await new History(fileStorage(file)).load()).list().length, 0);
+});
+
+test('un historial dañado empieza vacío', async () => {
+  const h = await new History({ read: async () => '{no es json', write: async () => {} }).load();
+  assert.deepEqual(h.list(), []);
 });
 
 test('CSV con comillas y BOM', () => {

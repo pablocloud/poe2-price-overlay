@@ -27,11 +27,11 @@ kbd { background: #2a231a; border: 1px solid var(--line); border-radius: 3px; pa
 .hint { color: var(--muted); font-size: 11px; }
 
 .titlebar {
-  -webkit-app-region: drag; display: flex; align-items: center; justify-content: space-between;
+  user-select: none; cursor: default; display: flex; align-items: center; justify-content: space-between;
   padding: 4px 6px 4px 10px; background: #0f0c09; border-bottom: 1px solid var(--line);
 }
 .titlebar .title { color: var(--gold); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.titlebar .actions { -webkit-app-region: no-drag; display: flex; gap: 2px; }
+.titlebar .actions { display: flex; gap: 2px; }
 
 .panel { padding: 10px; background: var(--panel); border-bottom: 1px solid var(--line); display: grid; gap: 8px; }
 .panel label { display: grid; gap: 3px; }

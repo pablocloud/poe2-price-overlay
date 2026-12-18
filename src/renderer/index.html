@@ -2,14 +2,13 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:">
   <title>POE2 Price Overlay</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <!-- data-i18n: texto; data-i18n-title / data-i18n-placeholder: atributos (ver src/i18n.js) -->
-  <header class="titlebar">
-    <div class="title" id="title" data-i18n="appTitle"></div>
+  <header class="titlebar" data-tauri-drag-region>
+    <div class="title" id="title" data-i18n="appTitle" data-tauri-drag-region></div>
     <div class="actions">
       <button id="pin" class="icon" data-i18n-title="btn.pin">📌</button>
       <button id="settingsBtn" class="icon" data-i18n-title="btn.settings">⚙</button>
@@ -147,7 +146,18 @@
       <p id="historyEmpty" class="hint hidden" data-i18n="history.empty"></p>
     </section>
   </main>
+  <script src="errors.js"></script>
+  <!-- Módulos compartidos con las pruebas de Node (quedan en window.POE / window.I18N) -->
   <script src="../i18n.js"></script>
+  <script src="../parser.js"></script>
+  <script src="../stats.js"></script>
+  <script src="../query.js"></script>
+  <script src="../trade.js"></script>
+  <script src="../prices.js"></script>
+  <script src="../history.js"></script>
+  <!-- Lógica de la app (habla con la parte en Rust) e interfaz -->
+  <script src="backend.js"></script>
   <script src="app.js"></script>
+  <script src="smoke.js"></script>
 </body>
 </html>

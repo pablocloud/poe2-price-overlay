@@ -1,0 +1,89 @@
+'use strict';
+/* global overlay */
+// Prueba de extremo a extremo, dentro de la propia ventana. Solo se ejecuta con
+// POE2_OVERLAY_SMOKE=1 (npm run smoke). Usa la API real de trade y poe.ninja y
+// gasta 2-3 búsquedas del límite de GGG. No toca el portapapeles ni tus datos.
+
+(async function () {
+  await overlay.ready;
+  if (!overlay._info().smokeScript) return;
+
+  const RING = [
+    'Item Class: Rings', 'Rarity: Rare', 'Grim Loop', 'Ruby Ring', '--------',
+    'Requires: Level 40', '--------', 'Item Level: 80', '--------',
+    '{ Implicit Modifier — Elemental, Fire, Resistance }',
+    '+25(20-30)% to Fire Resistance (implicit)', '--------',
+    '{ Prefix Modifier "Robust" (Tier: 5) — Life }', '+63(60-69) to maximum Life',
+    '{ Suffix Modifier "of the Augur" (Tier: 6) — Attribute }', '+20(17-20) to Intelligence',
+    '{ Suffix Modifier "of the Kiln" (Tier: 4) — Elemental, Fire, Resistance }', '+31(26-30)% to Fire Resistance',
+    '{ Suffix Modifier "of Haast" (Tier: 6) — Elemental, Cold, Resistance }', '+12(11-15)% to Cold Resistance',
+  ].join('\n');
+  const ALCHEMY = [
+    'Item Class: Stackable Currency', 'Rarity: Currency', 'Orb of Alchemy', '--------',
+    'Stack Size: 15/20', '--------', 'Upgrades a normal item to a rare item',
+  ].join('\n');
+
+  const $ = (sel) => document.querySelector(sel);
+  const $$ = (sel) => [...document.querySelectorAll(sel)];
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const until = async (fn, ms = 30000) => {
+    const end = Date.now() + ms;
+    while (Date.now() < end) { if (fn()) return true; await wait(250); }
+    return false;
+  };
+  const lines = [];
+  let failures = 0;
+  const check = (name, ok, detail = '') => {
+    lines.push(`${ok ? '✔' : '✖'} ${name}${detail ? ` — ${detail}` : ''}`);
+    window.__TAURI__.core.invoke('smoke_log', { msg: lines[lines.length - 1] });
+    if (!ok) failures++;
+  };
+  const change = (sel, value) => { $(sel).value = value; $(sel).dispatchEvent(new Event('change')); };
+  const statusText = () => $('#status').textContent;
+
+  try {
+    // 1. Anillo raro copiado de un juego en inglés, interfaz en español.
+    overlay._handleItemText(RING);
+    const listed = await until(() => $$('#results .listing').length > 0 || $('#status.error'));
+    check('la búsqueda devuelve anuncios', listed && !$('#status.error'), $('#status.error') ? statusText() : '');
+    check('modificadores traducidos', $('#mods').innerText.includes('a la vida máxima'));
+    check('prefijos y sufijos separados', $$('.badge.prefix').length === 1 && $$('.badge.suffix').length === 3);
+    check('huecos libres de prefijo', $$('.mod .text').some((n) => /prefij/i.test(n.textContent)));
+    check('fila de comparación', $$('#compare tbody tr').length === 1);
+    check('búsquedas disponibles visibles', /\d/.test($('#budget').textContent), $('#budget').textContent);
+    check('precio convertido a la divisa base', $$('#compare tbody td').some((td) => /exaltado/i.test(td.textContent)));
+
+    // 2. Mínimo por suelo del tier.
+    change('#minMode', 'tier');
+    check('mínimo = suelo del tier', $$('.mod').some((r) => r.innerText.includes('vida') && r.querySelectorAll('input.num')[0].value === '60'));
+
+    // 3. Misma búsqueda otra vez: sale de la caché.
+    change('#minMode', 'pct');
+    $('#search').click();
+    await until(() => $$('#compare tbody tr').length === 2);
+    check('búsqueda repetida desde caché', statusText().includes('caché'), statusText());
+
+    // 4. Cambio de idioma con el objeto abierto.
+    change('#lang', 'en');
+    await until(() => $('#mods').innerText.includes('to maximum Life'), 15000);
+    check('cambio a inglés en caliente', $('#mods').innerText.includes('to maximum Life') && $$('#compare tbody tr').length === 2);
+
+    // 5. Objeto apilable: precio de poe.ninja + mercado de cambio.
+    overlay._handleItemText(ALCHEMY);
+    await until(() => !$('#stackView').classList.contains('hidden') && $('#ninja').innerText.trim());
+    check('precio de poe.ninja', /\d/.test($('#ninja').innerText), $('#ninja').innerText.replace(/\n/g, ' | '));
+    $('#exchangeBtn').click();
+    await until(() => $$('#offers .listing').length > 0 || $('#status.error'));
+    check('ofertas del mercado de cambio', $$('#offers .listing').length > 0, $('#status.error') ? statusText() : '');
+
+    // 6. Historial.
+    $('#tabHistory').click();
+    await until(() => $$('#historyTable tbody tr').length >= 2, 5000);
+    check('historial con los dos objetos', $$('#historyTable tbody tr').length === 2);
+  } catch (err) {
+    check('sin excepciones', false, String((err && err.stack) || err));
+  }
+
+  lines.push(failures ? `\n${failures} comprobaciones fallidas` : '\nTodo correcto');
+  await window.__TAURI__.core.invoke('smoke_done', { report: lines[lines.length - 1].trim(), ok: failures === 0 });
+}());

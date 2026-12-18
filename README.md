@@ -24,9 +24,11 @@ Ventana superpuesta para Path of Exile 2 (macOS, Windows y Linux). Pasas el rat�
 
 ## Uso
 
+Hace falta [Node.js](https://nodejs.org) y [Rust](https://rustup.rs). En Linux, además, las dependencias de sistema de Tauri (WebKitGTK, etc.; ver [requisitos de Tauri](https://v2.tauri.app/start/prerequisites/)).
+
 ```bash
 npm install
-npm start
+npm start      # compila y abre la app en modo desarrollo
 ```
 
 - `Alt+Shift+P` muestra u oculta la ventana. `Enter` busca, `Esc` la oculta y 📌 la fija para que no se oculte al volver al juego.
@@ -68,15 +70,23 @@ GGG limita las búsquedas por IP: 5 cada 10 s, 15 por minuto y 30 cada 5 min. Si
 ## Instaladores
 
 ```bash
-npm run dist:mac     # .dmg   (en un Mac)
-npm run dist:win     # .exe   (en Windows; desde Mac requiere Wine)
-npm run dist:linux   # AppImage
+npm run build
 ```
 
-Los instaladores se generan en `dist/`. Hay que tener en cuenta:
-- **macOS**: la app lleva firma ad-hoc, no de un desarrollador de Apple. La primera vez hay que abrirla con clic derecho → Abrir. Para distribuirla sin ese aviso hace falta una cuenta de Apple Developer y configurar la firma y la notarización.
-- **Windows**: sin certificado de firma, SmartScreen mostrará un aviso la primera vez.
-- **Actualizaciones automáticas**: el código ya está preparado (electron-updater). Para activarlas, añade en `package.json` → `build.publish` dónde se publican las versiones, por ejemplo `{ "provider": "github", "owner": "tu-usuario", "repo": "poe2-price-overlay" }`, y publica los instaladores ahí. Sin esa configuración la app no busca actualizaciones.
+Genera el instalador del sistema en el que se ejecuta (Tauri no compila para otros sistemas desde un Mac): `.app` y `.dmg` en macOS, `.msi` y `.exe` en Windows, `.deb`, `.rpm` y AppImage en Linux. Salen en `src-tauri/target/release/bundle/`.
+
+La app usa el navegador web del propio sistema (WebKit en macOS y Linux, WebView2 en Windows) en vez de llevar uno dentro como Electron:
+
+| | Electron (v0.2) | Tauri (v0.3) |
+|---|---|---|
+| `.dmg` (macOS, Apple Silicon) | 110 MB | 3,2 MB |
+
+Instalada, la app de Tauri ocupa 6,6 MB.
+
+Hay que tener en cuenta:
+- **macOS**: la app no está firmada por un desarrollador de Apple. La primera vez hay que abrirla con clic derecho → Abrir. Para distribuirla sin ese aviso hace falta una cuenta de Apple Developer y configurar la firma y la notarización.
+- **Windows**: sin certificado de firma, SmartScreen mostrará un aviso la primera vez. Windows 10 y 11 ya traen WebView2; si faltara, el instalador lo descarga.
+- **Actualizaciones automáticas**: de momento no hay. Tauri las admite con su plugin `updater`, pero necesita una clave para firmar cada versión y un sitio donde publicarlas (por ejemplo, las releases de GitHub).
 
 ## Pruebas
 
@@ -85,13 +95,15 @@ npm test        # pruebas unitarias (sin red)
 npm run smoke   # prueba de extremo a extremo con la app real
 ```
 
-`npm run smoke` arranca la app con una carpeta de datos temporal y procesa un anillo y un orbe sin tocar tu portapapeles. Comprueba 12 cosas (búsqueda, traducción, caché, cambio de idioma, poe.ninja, mercado de cambio e historial) y guarda capturas en `smoke-output/`. Necesita conexión y gasta 2 o 3 búsquedas del límite de GGG.
+`npm run smoke` compila la app y la arranca en modo prueba, con una carpeta de datos aparte y sin tocar tu portapapeles. Dentro de la propia ventana procesa un anillo y un orbe y comprueba 13 cosas: búsqueda, traducción, afijos, caché, cambio de idioma, conversión de divisas, poe.ninja, mercado de cambio e historial. Necesita conexión y gasta 2 o 3 búsquedas del límite de GGG.
 
 ## Estructura
 
 | Archivo | Qué hace |
 |---|---|
-| `src/main.js` | Ventana, portapapeles, atajo, bandeja, búsquedas, caché, historial y ajustes |
+| `src-tauri/src/lib.rs` | Parte nativa (Rust): ventana superpuesta, portapapeles, atajo, bandeja y posición |
+| `src-tauri/capabilities/` | Qué puede hacer la ventana: solo las webs de trade y poe.ninja y su carpeta de datos |
+| `src/renderer/backend.js` | Búsquedas, caché, precios, historial y ajustes |
 | `src/parser.js` | Convierte el texto copiado en un objeto (cabecera, propiedades, modificadores y rangos de tier) |
 | `src/stats.js` | Empareja cada línea con su ID de stat de trade y calcula totales y afijos libres |
 | `src/query.js` | Construye las consultas de búsqueda y del mercado de cambio |
@@ -99,9 +111,8 @@ npm run smoke   # prueba de extremo a extremo con la app real
 | `src/prices.js` | Tipos de cambio de poe.ninja y conversión entre divisas |
 | `src/history.js` | Historial en disco y exportación CSV |
 | `src/i18n.js` | Textos de la app en cada idioma |
-| `src/icon.js` | Icono de la bandeja generado en memoria |
-| `src/renderer/` | Interfaz |
-| `scripts/smoke.js` | Prueba de extremo a extremo |
+| `src/renderer/app.js` | Interfaz |
+| `src/renderer/smoke.js`, `scripts/smoke.js` | Prueba de extremo a extremo |
 
 ## Limitaciones conocidas
 

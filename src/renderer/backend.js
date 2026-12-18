@@ -1,0 +1,593 @@
+'use strict';
+/* global POE, I18N */
+// Lógica de la app (antes en el proceso principal de Electron). Se ejecuta en la
+// propia ventana y habla con la parte nativa en Rust (src-tauri) para lo que el
+// navegador no puede hacer: portapapeles, atajo global, bandeja y posición.
+// Expone window.overlay, la interfaz que usa app.js.
+
+(function () {
+  const T = window.__TAURI__;
+  const { invoke } = T.core;
+  const { listen } = T.event;
+  const fsApi = T.fs;
+  const AppData = fsApi.BaseDirectory.AppData;
+
+  const { parseItem, cleanMarkup } = POE.parser;
+  const { StatIndex, computePseudo, renderStat } = POE.stats;
+  const { buildQuery, buildExchangeQuery, categoryFor, resolveBaseType, defaultMin } = POE.query;
+  const { TradeClient } = POE.trade;
+  const { PriceBook, roundPrice } = POE.prices;
+  const { History, toCSV } = POE.history;
+  const { t, normalizeLang, LANGS } = I18N;
+
+  const TOGGLE_HOTKEY = 'Alt+Shift+P';
+  const DATA_TTL_MS = 24 * 60 * 60 * 1000;
+  const SEARCH_CACHE_MS = 3 * 60 * 1000;
+  const BASE_CURRENCIES = ['exalted', 'divine', 'chaos'];
+
+  let info = { os: '', version: '0', smoke: false, smokeScript: false };
+  let root = ''; // subcarpeta de datos ('smoke/' en la prueba de extremo a extremo)
+  let client = null;
+  let prices = null;
+  let history = null;
+  let leagues = null;
+  let currentItem = null;
+  let lastItemText = null;
+  let pinned = false;
+  let dialogOpen = false;
+  const handlers = { item: [], loading: [], error: [] };
+
+  // ---------- Archivos (carpeta de datos de la app) ----------
+  async function readFile(name) {
+    try { return await fsApi.readTextFile(root + name, { baseDir: AppData }); } catch { return null; }
+  }
+  async function writeFile(name, text) {
+    const dir = root.replace(/\/$/, '');
+    await fsApi.mkdir(dir || '.', { baseDir: AppData, recursive: true }).catch(() => {});
+    await fsApi.writeTextFile(root + name, text, { baseDir: AppData });
+  }
+  async function fileAge(name) {
+    try {
+      const s = await fsApi.stat(root + name, { baseDir: AppData });
+      return s.mtime ? Date.now() - new Date(s.mtime).getTime() : Infinity;
+    } catch { return Infinity; }
+  }
+
+  // ---------- Configuración ----------
+  const DEFAULTS = {
+    league: null,
+    lang: 'en',
+    contact: '',
+    autoSearch: true,         // buscar nada más copiar el objeto
+    focusOnShow: false,       // false: la ventana aparece sin quitar el foco al juego
+    restoreClipboard: true,   // devolver al portapapeles lo que había antes del objeto
+    position: 'cursor',       // 'cursor' | 'fixed' (última posición donde la dejaste)
+    bounds: null,
+    minMode: 'pct',           // 'pct' | 'tier' | 'exact'
+    baseCurrency: 'exalted',
+  };
+  let config = { ...DEFAULTS };
+
+  async function loadConfig() {
+    config.lang = normalizeLang(navigator.language); // por defecto, el idioma del sistema
+    try { config = { ...config, ...JSON.parse((await readFile('config.json')) || '{}') }; } catch { /* primera vez */ }
+    config.lang = normalizeLang(config.lang);
+    if (!BASE_CURRENCIES.includes(config.baseCurrency)) config.baseCurrency = DEFAULTS.baseCurrency;
+  }
+  function saveConfig() {
+    return writeFile('config.json', JSON.stringify(config, null, 2));
+  }
+
+  // Lo que necesita saber la parte nativa (ventana y portapapeles).
+  function syncNative() {
+    return invoke('set_prefs', {
+      prefs: {
+        focusOnShow: config.focusOnShow,
+        positionFixed: config.position === 'fixed',
+        bounds: config.bounds,
+        restoreClipboard: config.restoreClipboard,
+        hideOnBlur: !pinned && !dialogOpen,
+      },
+    });
+  }
+  function syncTray() {
+    return invoke('set_tray_labels', {
+      show: t(config.lang, 'tray.show', { hotkey: TOGGLE_HOTKEY }),
+      quit: t(config.lang, 'tray.quit'),
+      tooltip: t(config.lang, 'appTitle'),
+    });
+  }
+
+  function userAgent() {
+    const contact = config.contact ? ` (contact: ${config.contact})` : '';
+    return `poe2-price-overlay/${info.version} ${info.os}${contact}`;
+  }
+  function makeClients() {
+    // El fetch del plugin http de Tauri: sin CORS y con User-Agent propio.
+    client = new TradeClient({ userAgent: userAgent(), fetchImpl: T.http.fetch });
+    prices = new PriceBook({ userAgent: userAgent(), fetchImpl: T.http.fetch });
+  }
+
+  // Convierte errores de la API en mensajes en el idioma de la interfaz.
+  function localizedError(err) {
+    if (err && err.code) return new Error(t(config.lang, err.code, err.params));
+    return new Error(t(config.lang, 'error.api', { message: err && err.message ? err.message : String(err) }));
+  }
+
+  function emit(kind, payload) {
+    for (const cb of handlers[kind]) cb(payload);
+  }
+
+  // ---------- Datos de la API por idioma (con caché en disco de 24 h) ----------
+  async function cached(lang, name, loader) {
+    const file = `cache-${lang}-${name}.json`;
+    if ((await fileAge(file)) < DATA_TTL_MS) {
+      try { return JSON.parse(await readFile(file)); } catch { /* caché dañada: se descarga */ }
+    }
+    const result = await loader();
+    await writeFile(file, JSON.stringify(result)).catch(() => {});
+    return result;
+  }
+
+  const langData = new Map(); // idioma -> Promise<datos>
+  function dataFor(lang) {
+    if (!langData.has(lang)) {
+      const promise = (async () => {
+        const [stats, items, statics, filters] = await Promise.all([
+          cached(lang, 'stats', () => client.stats(lang)),
+          cached(lang, 'items', () => client.items(lang)),
+          cached(lang, 'static', () => client.static(lang)),
+          cached(lang, 'filters', () => client.filters(lang)),
+        ]);
+        const staticNames = {};          // id -> nombre (divisas, runas, esencias...)
+        const staticByName = new Map();  // nombre en minúsculas -> id
+        for (const group of statics) {
+          for (const e of group.entries) {
+            if (!e.id || !e.text) continue;
+            staticNames[e.id] = e.text;
+            staticByName.set(e.text.toLowerCase(), e.id);
+          }
+        }
+        const categoryNames = {};
+        for (const group of filters) {
+          for (const f of group.filters || []) {
+            if (f.id === 'category') for (const o of f.option.options) if (o.id) categoryNames[o.id] = o.text;
+          }
+        }
+        return {
+          statIndex: new StatIndex(stats),
+          baseTypes: [...new Set(items.flatMap((g) => g.entries.map((e) => e.type)))],
+          staticNames,
+          staticByName,
+          categoryNames,
+        };
+      })();
+      promise.catch(() => langData.delete(lang)); // reintentar la próxima vez
+      langData.set(lang, promise);
+    }
+    return langData.get(lang);
+  }
+
+  async function ensureLeagues() {
+    if (leagues) return leagues;
+    const all = await client.leagues();
+    leagues = all.filter((l) => !l.realm || l.realm === 'poe2').map((l) => l.id);
+    if (!config.league || !leagues.includes(config.league)) {
+      config.league = leagues[0] || 'Standard';
+      await saveConfig();
+    }
+    return leagues;
+  }
+
+  // Precios de poe.ninja: si fallan, la app sigue funcionando sin conversión.
+  async function ensurePrices(all = false) {
+    try { await prices.ensure(config.league, all); return true; } catch { return false; }
+  }
+
+  function toBase(amount, currency) {
+    return roundPrice(prices.convert(config.league, amount, currency, config.baseCurrency));
+  }
+
+  // ---------- Objeto copiado ----------
+  let itemCounter = 0;
+
+  // relocalize: mismo objeto, solo cambia el idioma, la divisa o la liga.
+  async function handleItemText(text, { relocalize = false } = {}) {
+    const parsed = parseItem(text);
+    if (!parsed) return;
+    lastItemText = text;
+    const uiLang = config.lang;
+    if (!relocalize) emit('loading', { message: t(uiLang, 'status.reading') });
+    try {
+      const [gd, ud] = await Promise.all([dataFor(parsed.lang), dataFor(uiLang), ensureLeagues()]);
+      const id = relocalize && currentItem ? currentItem.id : `${Date.now().toString(36)}-${itemCounter++}`;
+
+      // Objetos apilables (divisas, runas, esencias...): mercado de cambio + poe.ninja.
+      const staticId = gd.staticByName.get(String(parsed.typeLine || '').toLowerCase());
+      if (staticId && (parsed.rarity === 'currency' || !parsed.name)) {
+        await handleStackable(id, parsed, staticId, ud, relocalize);
+        return;
+      }
+
+      const category = categoryFor(parsed.itemClass);
+      const baseType = resolveBaseType(parsed, gd.baseTypes);
+      const mods = gd.statIndex.matchItem(parsed, category);
+
+      // Texto en el idioma de la interfaz: si coincide con el del juego, la línea tal cual.
+      const display = (m) => {
+        if (!m.stat || uiLang === parsed.lang) return m.text;
+        const tpl = ud.statIndex.byId.get(m.stat.id);
+        return tpl ? renderStat(tpl, m.text, m.negate) : m.text;
+      };
+
+      currentItem = {
+        kind: 'item',
+        id,
+        relocalize,
+        lang: uiLang,
+        gameLang: parsed.lang,
+        currencyNames: ud.staticNames,
+        baseCurrency: config.baseCurrency,
+        minMode: config.minMode,
+        autoSearch: config.autoSearch,
+        item: {
+          itemClass: parsed.itemClass,
+          categoryLabel: (category && ud.categoryNames[category]) || parsed.itemClass,
+          rarity: parsed.rarity,
+          name: parsed.name,
+          typeLine: parsed.typeLine,
+          baseType,
+          category,
+          itemLevel: parsed.itemLevel,
+          quality: parsed.quality,
+          sockets: parsed.sockets,
+          corrupted: parsed.corrupted,
+          unidentified: parsed.unidentified,
+        },
+        mods: mods.map((m, i) => ({
+          key: `m${i}`,
+          text: display(m),
+          type: m.type,
+          affix: m.affix || null,
+          tier: m.tier || null,
+          modName: m.modName || null,
+          value: m.value,
+          tierMin: m.tierMin ?? null,
+          statId: m.stat ? m.stat.id : null,
+          mins: {
+            pct: defaultMin(m.value, 'pct'),
+            tier: defaultMin(m.value, 'tier', m.tierMin),
+            exact: defaultMin(m.value, 'exact'),
+          },
+        })),
+        pseudo: computePseudo(mods, parsed.rarity).map((p, i) => ({
+          key: `p${i}`,
+          statId: p.id,
+          text: renderStat(ud.statIndex.byId.get(p.id) || `${p.id} #`, String(p.value)),
+          value: p.value,
+          mins: p.exact
+            ? { pct: p.value, tier: p.value, exact: p.value }
+            : { pct: defaultMin(p.value, 'pct'), tier: defaultMin(p.value, 'pct'), exact: p.value },
+        })),
+      };
+      if (!relocalize) {
+        await history.upsert(id, {
+          time: new Date().toISOString(),
+          league: config.league,
+          name: parsed.name || parsed.typeLine,
+          base: baseType || '',
+          category: currentItem.item.categoryLabel,
+          ilvl: parsed.itemLevel,
+        });
+      }
+      emit('item', currentItem);
+    } catch (err) {
+      emit('error', { message: t(uiLang, 'error.data', { message: localizedError(err).message }) });
+    }
+  }
+
+  async function handleStackable(id, parsed, staticId, ud, relocalize) {
+    const hasPrices = await ensurePrices(true);
+    const divine = hasPrices ? prices.divineValue(config.league, staticId) : null;
+    const unit = {};
+    if (divine != null) for (const c of BASE_CURRENCIES) unit[c] = roundPrice(prices.convert(config.league, 1, staticId, c));
+    const stack = parsed.stackSize || 1;
+    const total = divine != null ? toBase(stack, staticId) : null;
+    currentItem = {
+      kind: 'stack',
+      id,
+      relocalize,
+      lang: config.lang,
+      gameLang: parsed.lang,
+      currencyNames: ud.staticNames,
+      baseCurrency: config.baseCurrency,
+      item: {
+        staticId,
+        name: ud.staticNames[staticId] || parsed.typeLine,
+        categoryLabel: parsed.itemClass,
+        stackSize: parsed.stackSize,
+      },
+      ninja: divine != null ? { unit, total } : null,
+    };
+    if (!relocalize) {
+      await history.upsert(id, {
+        time: new Date().toISOString(),
+        league: config.league,
+        name: currentItem.item.name,
+        base: '',
+        category: parsed.itemClass,
+        quantity: stack,
+        listings: null,
+        cheapest: unit[config.baseCurrency] ?? null,
+        median: unit[config.baseCurrency] ?? null,
+        currency: config.baseCurrency,
+        source: 'poe.ninja',
+      });
+    }
+    emit('item', currentItem);
+  }
+
+  // ---------- Búsqueda ----------
+  function simplifyListing(entry) {
+    const { listing, item } = entry;
+    const price = listing.price || null;
+    return {
+      id: entry.id,
+      price: price && { amount: price.amount, currency: price.currency },
+      priceBase: price ? toBase(price.amount, price.currency) : null,
+      indexed: listing.indexed,
+      account: listing.account && listing.account.name,
+      name: item.name,
+      typeLine: item.typeLine,
+      ilvl: item.ilvl,
+      corrupted: Boolean(item.corrupted),
+      mods: [
+        ...(item.implicitMods || []).map((m) => ({ type: 'implicit', text: cleanMarkup(m.description || m) })),
+        ...(item.runeMods || []).map((m) => ({ type: 'rune', text: cleanMarkup(m.description || m) })),
+        ...(item.explicitMods || []).map((m) => ({
+          type: 'explicit',
+          text: cleanMarkup(m.description || m),
+          tier: m.mods && m.mods[0] ? m.mods[0].tier : null,
+        })),
+        ...(item.desecratedMods || []).map((m) => ({ type: 'desecrated', text: cleanMarkup(m.description || m) })),
+      ],
+    };
+  }
+
+  // Caché de anuncios (por idioma) y de búsquedas idénticas: no gasta peticiones.
+  const listingCache = new Map();
+  const searchCache = new Map();
+
+  async function fetchAll(hashes, queryId) {
+    const missing = hashes.filter((h) => !listingCache.has(`${config.lang}:${h}`));
+    for (let i = 0; i < missing.length; i += 10) {
+      const got = await client.fetchListings(config.lang, missing.slice(i, i + 10), queryId);
+      for (const entry of got) listingCache.set(`${config.lang}:${entry.id}`, entry);
+    }
+    if (listingCache.size > 2000) listingCache.clear();
+    return hashes.map((h) => listingCache.get(`${config.lang}:${h}`)).filter(Boolean).map(simplifyListing);
+  }
+
+  // Más barato y mediana de los anuncios mostrados, en la divisa base si se puede.
+  // La API ordena por precio ya normalizado, así que la mediana es el anuncio del medio.
+  function summarize(listings) {
+    const priced = listings.filter((l) => l.price);
+    if (!priced.length) return { cheapest: null, median: null };
+    const pick = (l) => (l.priceBase != null
+      ? { value: l.priceBase, currency: config.baseCurrency }
+      : { value: l.price.amount, currency: l.price.currency });
+    return { cheapest: pick(priced[0]), median: pick(priced[Math.floor((priced.length - 1) / 2)]) };
+  }
+
+  const budget = () => client.limiter.budget('search');
+
+  async function search(spec) {
+    if (!currentItem || currentItem.kind !== 'item') throw new Error(t(config.lang, 'error.noItem'));
+    try {
+      const body = buildQuery({ ...spec, item: currentItem.item });
+      const key = `${config.league}|${currentItem.gameLang}|${JSON.stringify(body)}`;
+      const hit = searchCache.get(key);
+      let res;
+      let fromCache = false;
+      if (hit && Date.now() - hit.time < SEARCH_CACHE_MS) {
+        res = hit.res;
+        fromCache = true;
+      } else {
+        res = await client.search(currentItem.gameLang, config.league, body);
+        searchCache.set(key, { time: Date.now(), res });
+      }
+      await ensurePrices();
+      const listings = res.result.length ? await fetchAll(res.result.slice(0, 10), res.id) : [];
+      const summary = summarize(listings);
+      await history.upsert(currentItem.id, {
+        time: new Date().toISOString(),
+        league: config.league,
+        listings: res.total,
+        cheapest: summary.cheapest && summary.cheapest.value,
+        median: summary.median && summary.median.value,
+        currency: summary.median && summary.median.currency,
+        modsUsed: spec.stats.length,
+        source: 'trade',
+      });
+      return {
+        queryId: res.id,
+        total: res.total,
+        hashes: res.result,
+        listings,
+        summary,
+        fromCache,
+        budget: budget(),
+        url: client.webUrl(config.lang, config.league, res.id),
+      };
+    } catch (err) {
+      throw localizedError(err);
+    }
+  }
+
+  // Anuncios ya encontrados, en el idioma actual (para "ver más" y al cambiar de idioma).
+  async function listings({ queryId, hashes }) {
+    try {
+      await ensurePrices();
+      return { listings: await fetchAll(hashes, queryId), url: client.webUrl(config.lang, config.league, queryId) };
+    } catch (err) {
+      throw localizedError(err);
+    }
+  }
+
+  // Ofertas del mercado de cambio para el objeto apilable actual.
+  async function exchange() {
+    if (!currentItem || currentItem.kind !== 'stack') throw new Error(t(config.lang, 'error.noItem'));
+    try {
+      const want = currentItem.item.staticId;
+      const have = BASE_CURRENCIES.filter((c) => c !== want);
+      const res = await client.exchange(config.lang, config.league, buildExchangeQuery(want, have));
+      await ensurePrices();
+      const offers = [];
+      for (const r of Object.values(res.result || {})) {
+        for (const o of (r.listing && r.listing.offers) || []) {
+          const per = o.exchange.amount / o.item.amount;
+          offers.push({
+            per: roundPrice(per),
+            currency: o.exchange.currency,
+            perBase: toBase(per, o.exchange.currency),
+            stock: o.item.stock,
+            account: r.listing.account && r.listing.account.name,
+            indexed: r.listing.indexed,
+          });
+        }
+      }
+      offers.sort((a, b) => (a.perBase ?? Infinity) - (b.perBase ?? Infinity));
+      return {
+        total: res.total,
+        offers: offers.slice(0, 20),
+        url: `${client.site(config.lang)}/trade2/exchange/poe2/${encodeURIComponent(config.league)}/${res.id}`,
+      };
+    } catch (err) {
+      throw localizedError(err);
+    }
+  }
+
+  // ---------- Historial ----------
+  function historyColumns() {
+    const L = (k) => t(config.lang, k);
+    return [
+      { key: 'time', label: L('history.date') },
+      { key: 'name', label: L('history.item') },
+      { key: 'base', label: L('history.base') },
+      { key: 'category', label: L('history.category') },
+      { key: 'league', label: L('settings.league') },
+      { key: 'listings', label: L('compare.listings') },
+      { key: 'cheapest', label: L('compare.cheapest') },
+      { key: 'median', label: L('history.median') },
+      { key: 'currency', label: L('history.currency') },
+      { key: 'modsUsed', label: L('history.modsUsed') },
+      { key: 'source', label: L('history.source') },
+    ];
+  }
+
+  async function exportHistory() {
+    dialogOpen = true; // el diálogo quita el foco: que no se oculte la ventana
+    await syncNative();
+    try {
+      const docs = await T.path.documentDir().catch(() => null);
+      const name = `poe2-${t(config.lang, 'history.file')}.csv`;
+      const filePath = await T.dialog.save({
+        defaultPath: docs ? await T.path.join(docs, name) : name,
+        filters: [{ name: 'CSV', extensions: ['csv'] }],
+      });
+      if (!filePath) return null;
+      await fsApi.writeTextFile(filePath, toCSV(history.list(), historyColumns()));
+      return filePath;
+    } finally {
+      dialogOpen = false;
+      await syncNative();
+    }
+  }
+
+  // ---------- Ajustes ----------
+  async function getConfig() {
+    try { await ensureLeagues(); } catch { /* se muestra sin ligas */ }
+    let names = {};
+    try { names = (await dataFor(config.lang)).staticNames; } catch { /* sin nombres */ }
+    return {
+      ...config,
+      leagues: leagues || [],
+      hotkey: TOGGLE_HOTKEY,
+      langs: Object.entries(LANGS).map(([id, l]) => ({ id, label: l.label })),
+      currencies: BASE_CURRENCIES.map((id) => ({ id, label: names[id] || id })),
+      budget: budget(),
+    };
+  }
+
+  async function setConfig(patch) {
+    const allowed = Object.fromEntries(Object.entries(patch || {}).filter(([k]) => k in DEFAULTS && k !== 'bounds'));
+    const before = { ...config };
+    config = { ...config, ...allowed, lang: normalizeLang(allowed.lang || config.lang) };
+    if (!BASE_CURRENCIES.includes(config.baseCurrency)) config.baseCurrency = DEFAULTS.baseCurrency;
+    await saveConfig();
+    if (allowed.contact !== undefined && allowed.contact !== before.contact) makeClients();
+    if (config.lang !== before.lang) syncTray();
+    await syncNative();
+    // Cambios que alteran lo que se muestra: se rehace el objeto actual sin buscar de nuevo.
+    const relocalize = config.lang !== before.lang || config.baseCurrency !== before.baseCurrency
+      || config.league !== before.league;
+    if (relocalize && lastItemText) handleItemText(lastItemText, { relocalize: true });
+    return config;
+  }
+
+  // ---------- Arranque ----------
+  let saveBoundsTimer = null;
+  async function start() {
+    info = await invoke('app_info');
+    if (info.smoke) root = 'smoke/'; // modo prueba: carpeta de datos propia
+    if (info.smokeScript) {
+      // Prueba de extremo a extremo: carpeta limpia e interfaz en español.
+      await fsApi.remove('smoke', { baseDir: AppData, recursive: true }).catch(() => {});
+      await writeFile('config.json', JSON.stringify({ lang: 'es', autoSearch: true }));
+    }
+    await loadConfig();
+    makeClients();
+    history = await new History({ read: () => readFile('history.json'), write: (text) => writeFile('history.json', text) }).load();
+    await syncNative();
+    await syncTray();
+
+    // Rust avisa cuando se copia un objeto (ya ha mostrado la ventana) y cuando
+    // la mueves o la cambias de tamaño (se guarda medio segundo después).
+    await listen('item-copied', (e) => handleItemText(e.payload));
+    await listen('bounds-changed', (e) => {
+      config.bounds = e.payload;
+      clearTimeout(saveBoundsTimer);
+      saveBoundsTimer = setTimeout(saveConfig, 500);
+    });
+
+    // Precarga: ligas, datos del idioma de la interfaz y precios.
+    ensureLeagues().then(() => ensurePrices()).catch(() => {});
+    dataFor(config.lang).catch(() => {});
+  }
+  const ready = start();
+
+  window.overlay = {
+    ready,
+    onItem: (cb) => handlers.item.push(cb),
+    onLoading: (cb) => handlers.loading.push(cb),
+    onError: (cb) => handlers.error.push(cb),
+    search: async (spec) => { await ready; return search(spec); },
+    listings: async (args) => { await ready; return listings(args); },
+    exchange: async () => { await ready; return exchange(); },
+    getHistory: async () => { await ready; return history.list(); },
+    clearHistory: async () => { await ready; await history.clear(); return []; },
+    exportHistory: async () => { await ready; return exportHistory(); },
+    getConfig: async () => { await ready; return getConfig(); },
+    setConfig: async (patch) => { await ready; return setConfig(patch); },
+    hide: () => invoke('hide_overlay'),
+    pin: (value) => { pinned = Boolean(value); syncNative(); },
+    quit: () => invoke('quit_app'),
+    openUrl: (url) => {
+      if (typeof url === 'string' && /^https:\/\/(www|es)\.pathofexile\.com\/trade2\//.test(url)) T.opener.openUrl(url);
+    },
+    // Para la prueba de extremo a extremo (smoke.js).
+    _handleItemText: async (text) => { await ready; return handleItemText(text); },
+    _info: () => info,
+    _dataRoot: () => root,
+  };
+}());
