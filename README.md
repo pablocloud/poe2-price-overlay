@@ -3,12 +3,15 @@
 </p>
 
 <p align="center">
-  <a href="../../releases/latest/download/POE2-Price-Overlay-macOS.dmg"><img alt="Download for macOS" src="https://img.shields.io/badge/Download-macOS-e5b357?style=for-the-badge&labelColor=1a1612&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjIuNiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48cGF0aCBkPSJNMTIgM3YxMk02LjUgMTAgMTIgMTUuNSAxNy41IDEwTTQgMjAuNWgxNiIvPjwvc3ZnPg%3D%3D"></a>
-  <a href="../../releases/latest/download/POE2-Price-Overlay-Windows-Setup.exe"><img alt="Download for Windows" src="https://img.shields.io/badge/Download-Windows-e5b357?style=for-the-badge&labelColor=1a1612&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjIuNiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48cGF0aCBkPSJNMTIgM3YxMk02LjUgMTAgMTIgMTUuNSAxNy41IDEwTTQgMjAuNWgxNiIvPjwvc3ZnPg%3D%3D"></a>
-  <a href="../../releases/latest/download/POE2-Price-Overlay-Linux.AppImage"><img alt="Download for Linux" src="https://img.shields.io/badge/Download-Linux-e5b357?style=for-the-badge&labelColor=1a1612&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjIuNiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48cGF0aCBkPSJNMTIgM3YxMk02LjUgMTAgMTIgMTUuNSAxNy41IDEwTTQgMjAuNWgxNiIvPjwvc3ZnPg%3D%3D"></a>
+  <a href="https://github.com/pablocloud/poe2-price-overlay/releases/latest/download/POE2-Price-Overlay-macOS.dmg"><img alt="Download for macOS" src="https://img.shields.io/badge/Download-macOS-e5b357?style=for-the-badge&labelColor=1a1612&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjIuNiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48cGF0aCBkPSJNMTIgM3YxMk02LjUgMTAgMTIgMTUuNSAxNy41IDEwTTQgMjAuNWgxNiIvPjwvc3ZnPg%3D%3D"></a>
+  <a href="https://github.com/pablocloud/poe2-price-overlay/releases/latest/download/POE2-Price-Overlay-Windows-Setup.exe"><img alt="Download for Windows" src="https://img.shields.io/badge/Download-Windows-e5b357?style=for-the-badge&labelColor=1a1612&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjIuNiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48cGF0aCBkPSJNMTIgM3YxMk02LjUgMTAgMTIgMTUuNSAxNy41IDEwTTQgMjAuNWgxNiIvPjwvc3ZnPg%3D%3D"></a>
+  <a href="https://github.com/pablocloud/poe2-price-overlay/releases/latest/download/POE2-Price-Overlay-Linux.AppImage"><img alt="Download for Linux" src="https://img.shields.io/badge/Download-Linux-e5b357?style=for-the-badge&labelColor=1a1612&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjIuNiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48cGF0aCBkPSJNMTIgM3YxMk02LjUgMTAgMTIgMTUuNSAxNy41IDEwTTQgMjAuNWgxNiIvPjwvc3ZnPg%3D%3D"></a>
 </p>
 
 <p align="center">
+  <a href="https://github.com/pablocloud/poe2-price-overlay/releases/latest"><img alt="latest release" src="https://img.shields.io/github/v/release/pablocloud/poe2-price-overlay?style=flat-square&label=latest%20release&labelColor=3a3128&color=e5b357"></a>
+  <a href="https://github.com/pablocloud/poe2-price-overlay/releases"><img alt="downloads" src="https://img.shields.io/github/downloads/pablocloud/poe2-price-overlay/total?style=flat-square&label=downloads&labelColor=3a3128&color=1a1612"></a>
+  <a href="https://github.com/pablocloud/poe2-price-overlay/actions/workflows/release.yml"><img alt="build" src="https://img.shields.io/github/actions/workflow/status/pablocloud/poe2-price-overlay/release.yml?branch=main&style=flat-square&label=build&labelColor=3a3128"></a>
   <img alt="Free and open source" src="https://img.shields.io/badge/free%20%26%20open%20source-1a1612?style=flat-square">
   <img alt="MIT license" src="https://img.shields.io/badge/license-MIT-1a1612?style=flat-square&labelColor=3a3128">
   <img alt="Built with Tauri 2" src="https://img.shields.io/badge/built%20with-Tauri%202-1a1612?style=flat-square&labelColor=3a3128">
@@ -36,11 +39,11 @@
 
 | System | Installer |
 |---|---|
-| **macOS** (Apple Silicon and Intel) | [POE2-Price-Overlay-macOS.dmg](../../releases/latest/download/POE2-Price-Overlay-macOS.dmg) |
-| **Windows** 10 / 11 | [POE2-Price-Overlay-Windows-Setup.exe](../../releases/latest/download/POE2-Price-Overlay-Windows-Setup.exe) · [.msi](../../releases/latest/download/POE2-Price-Overlay-Windows.msi) |
-| **Linux** | [.AppImage](../../releases/latest/download/POE2-Price-Overlay-Linux.AppImage) · [.deb](../../releases/latest/download/POE2-Price-Overlay-Linux.deb) · [.rpm](../../releases/latest/download/POE2-Price-Overlay-Linux.rpm) |
+| **macOS** (Apple Silicon and Intel) | [POE2-Price-Overlay-macOS.dmg](https://github.com/pablocloud/poe2-price-overlay/releases/latest/download/POE2-Price-Overlay-macOS.dmg) |
+| **Windows** 10 / 11 | [POE2-Price-Overlay-Windows-Setup.exe](https://github.com/pablocloud/poe2-price-overlay/releases/latest/download/POE2-Price-Overlay-Windows-Setup.exe) · [.msi](https://github.com/pablocloud/poe2-price-overlay/releases/latest/download/POE2-Price-Overlay-Windows.msi) |
+| **Linux** | [.AppImage](https://github.com/pablocloud/poe2-price-overlay/releases/latest/download/POE2-Price-Overlay-Linux.AppImage) · [.deb](https://github.com/pablocloud/poe2-price-overlay/releases/latest/download/POE2-Price-Overlay-Linux.deb) · [.rpm](https://github.com/pablocloud/poe2-price-overlay/releases/latest/download/POE2-Price-Overlay-Linux.rpm) |
 
-These links always point to the latest version. Every version, its changes and the SHA-256 checksums are on the **[Releases page](../../releases)**. You only need to install it once: the app updates itself (see [Automatic updates](#automatic-updates)).
+These links always point to the latest version. Every version, its changes and the SHA-256 checksums are on the **[Releases page](https://github.com/pablocloud/poe2-price-overlay/releases)**. You only need to install it once: the app updates itself (see [Automatic updates](#automatic-updates)).
 
 <details>
 <summary><b>macOS says the app “can’t be opened” or “Apple could not verify it”</b></summary>

@@ -558,7 +558,7 @@
   // El plugin de Tauri lee latest.json de la última release de GitHub (plugins.updater en
   // tauri.conf.json), comprueba la firma del instalador con la clave pública, lo instala y la
   // app se reinicia. Los ajustes y el historial no se tocan.
-  const REPO = 'OWNER/REPO'; // npm run set-repo -- dueño/repositorio
+  const REPO = 'pablocloud/poe2-price-overlay'; // npm run set-repo -- dueño/repositorio
   const RELEASES_URL = `https://github.com/${REPO}/releases/latest`;
   const UPDATE_FIRST_CHECK = 10 * 1000;     // poco después de abrir la app
   const UPDATE_EVERY = 6 * 60 * 60 * 1000;  // y cada 6 horas

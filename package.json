@@ -17,6 +17,14 @@
     "version": "node scripts/sync-version.js && git add src-tauri/tauri.conf.json src-tauri/Cargo.toml src-tauri/Cargo.lock"
   },
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/pablocloud/poe2-price-overlay.git"
+  },
+  "homepage": "https://github.com/pablocloud/poe2-price-overlay#readme",
+  "bugs": {
+    "url": "https://github.com/pablocloud/poe2-price-overlay/issues"
+  },
   "devDependencies": {
     "@tauri-apps/cli": "^2.13.1"
   },

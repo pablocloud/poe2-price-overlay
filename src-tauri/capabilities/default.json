@@ -25,7 +25,7 @@
       "allow": [
         { "url": "https://www.pathofexile.com/trade2/*" },
         { "url": "https://es.pathofexile.com/trade2/*" },
-        { "url": "https://github.com/OWNER/REPO/releases*" }
+        { "url": "https://github.com/pablocloud/poe2-price-overlay/releases*" }
       ]
     }
   ]
