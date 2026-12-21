@@ -47,6 +47,37 @@
   };
   const change = (sel, value) => { $(sel).value = value; $(sel).dispatchEvent(new Event('change')); };
   const statusText = () => $('#status').textContent;
+  const finish = async () => {
+    lines.push(failures ? `\n${failures} comprobaciones fallidas` : '\nTodo correcto');
+    await window.__TAURI__.core.invoke('smoke_done', { report: lines[lines.length - 1].trim(), ok: failures === 0 });
+  };
+
+  // Prueba de actualización (POE2_OVERLAY_SMOKE=update, la lanza scripts/test-update.sh):
+  // «Buscar ahora» en Ajustes. Si hay versión nueva, la instala desde el aviso y la app se
+  // reinicia (y vuelve a pasar por aquí); si no la hay, informa de la versión instalada y termina.
+  if (overlay._info().smokeMode === 'update') {
+    try {
+      const { version } = await overlay.getConfig();
+      const hidden = (sel) => $(sel).classList.contains('hidden');
+      $('#checkUpdate').click();
+      await until(() => !hidden('#updateSheet') || !$('#checkUpdate').disabled, 30000);
+      if (hidden('#updateSheet')) {
+        check(`versión ${version}: sin versiones nuevas`, $('#updateStatus').textContent === I18N.t('es', 'update.upToDate'),
+          $('#updateStatus').textContent);
+      } else {
+        check(`versión ${version}: aviso de versión nueva`, true,
+          `${$('#updateVersions').textContent} | ${$$('#updateNotes li').map((li) => li.textContent).join(' / ')}`);
+        $('#updateInstall').click();
+        // Si todo va bien, la app se reinicia antes de que esto termine.
+        await until(() => !hidden('#updateError'), 120000);
+        check('instalación de la actualización', false, hidden('#updateError') ? 'sin reinicio en 2 minutos' : $('#updateError').textContent);
+      }
+    } catch (err) {
+      check('sin excepciones', false, String((err && err.stack) || err));
+    }
+    await finish();
+    return;
+  }
 
   try {
     // 1. Anillo raro copiado de un juego en inglés, interfaz en español.
@@ -104,6 +135,5 @@
     check('sin excepciones', false, String((err && err.stack) || err));
   }
 
-  lines.push(failures ? `\n${failures} comprobaciones fallidas` : '\nTodo correcto');
-  await window.__TAURI__.core.invoke('smoke_done', { report: lines[lines.length - 1].trim(), ok: failures === 0 });
+  await finish();
 }());

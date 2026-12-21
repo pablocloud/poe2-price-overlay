@@ -36,7 +36,7 @@
   let lastItemText = null;
   let pinned = false;
   let dialogOpen = false;
-  const handlers = { item: [], loading: [], error: [] };
+  const handlers = { item: [], loading: [], error: [], update: [] };
 
   // ---------- Archivos (carpeta de datos de la app) ----------
   async function readFile(name) {
@@ -66,6 +66,8 @@
     bounds: null,
     minMode: 'pct',           // 'pct' | 'tier' | 'exact'
     baseCurrency: 'exalted',
+    autoUpdate: true,         // buscar versiones nuevas al abrir la app y cada 6 horas
+    skipVersion: null,        // versión que pediste omitir en el aviso
   };
   let config = { ...DEFAULTS };
 
@@ -552,6 +554,47 @@
     return config;
   }
 
+  // ---------- Actualizaciones ----------
+  // El plugin de Tauri lee latest.json de la última release de GitHub (plugins.updater en
+  // tauri.conf.json), comprueba la firma del instalador con la clave pública, lo instala y la
+  // app se reinicia. Los ajustes y el historial no se tocan.
+  const REPO = 'OWNER/REPO'; // npm run set-repo -- dueño/repositorio
+  const RELEASES_URL = `https://github.com/${REPO}/releases/latest`;
+  const UPDATE_FIRST_CHECK = 10 * 1000;     // poco después de abrir la app
+  const UPDATE_EVERY = 6 * 60 * 60 * 1000;  // y cada 6 horas
+  let pendingUpdate = null;
+
+  async function checkUpdate() {
+    const update = await T.updater.check({ timeout: 20000 });
+    pendingUpdate = update || null;
+    if (!update) return null;
+    return { version: update.version, current: update.currentVersion, notes: (update.body || '').trim() };
+  }
+
+  async function autoCheckUpdate() {
+    if (!config.autoUpdate || info.smokeScript) return;
+    try {
+      const update = await checkUpdate();
+      if (update && update.version !== config.skipVersion) emit('update', update);
+    } catch { /* sin red o sin release publicada: se vuelve a intentar en la próxima */ }
+  }
+
+  // onProgress(fracción 0–1, o null si no se sabe el tamaño; 'installing' al terminar la descarga).
+  async function installUpdate(onProgress = () => {}) {
+    if (!pendingUpdate) throw new Error('No update to install');
+    let total = 0;
+    let done = 0;
+    await pendingUpdate.downloadAndInstall((ev) => {
+      if (ev.event === 'Started') total = ev.data.contentLength || 0;
+      else if (ev.event === 'Progress') {
+        done += ev.data.chunkLength;
+        onProgress(total ? Math.min(1, done / total) : null);
+      } else if (ev.event === 'Finished') onProgress('installing');
+    });
+    // En Windows el instalador ya ha cerrado la app y la abre al acabar; en macOS y Linux se reinicia aquí.
+    await T.process.relaunch();
+  }
+
   // ---------- Arranque ----------
   let saveBoundsTimer = null;
   async function start() {
@@ -580,6 +623,9 @@
     // Precarga: ligas, datos del idioma de la interfaz y precios.
     ensureLeagues().then(() => ensurePrices()).catch(() => {});
     dataFor(config.lang).catch(() => {});
+
+    setTimeout(autoCheckUpdate, UPDATE_FIRST_CHECK);
+    setInterval(autoCheckUpdate, UPDATE_EVERY);
   }
   const ready = start();
 
@@ -588,6 +634,10 @@
     onItem: (cb) => handlers.item.push(cb),
     onLoading: (cb) => handlers.loading.push(cb),
     onError: (cb) => handlers.error.push(cb),
+    onUpdate: (cb) => handlers.update.push(cb),
+    checkUpdate: async () => { await ready; return checkUpdate(); },
+    installUpdate: async (onProgress) => { await ready; return installUpdate(onProgress); },
+    openReleases: () => T.opener.openUrl(RELEASES_URL),
     search: async (spec) => { await ready; return search(spec); },
     listings: async (args) => { await ready; return listings(args); },
     exchange: async () => { await ready; return exchange(); },

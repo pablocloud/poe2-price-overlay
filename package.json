@@ -12,6 +12,8 @@
     "assets": "sh scripts/render-assets.sh",
     "tiers": "node scripts/build-tiers.js",
     "check-tiers": "node scripts/check-tiers.js",
+    "set-repo": "node scripts/set-repo.js",
+    "test-update": "bash scripts/test-update.sh",
     "version": "node scripts/sync-version.js && git add src-tauri/tauri.conf.json src-tauri/Cargo.toml src-tauri/Cargo.lock"
   },
   "license": "MIT",

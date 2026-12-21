@@ -21,6 +21,10 @@ let status = null;      // {key, params, message, isError, persist}
 let statusTimer = null;
 let tab = 'item';
 let showMax = localStorage.getItem('showMax') === '1';
+let appVersion = '';
+let update = null;       // versión nueva: {version, current, notes}
+let updating = false;
+let updateCheck = null;  // resultado de «Buscar ahora»: {key, params}
 const shownValues = new Map(); // último valor de cada precio grande, para animar el cambio
 
 const tr = (key, params) => I18N.t(lang, key, params);
@@ -140,6 +144,7 @@ function setStatus(next) {
 function renderAll() {
   applyStaticTexts();
   renderStatus();
+  renderUpdate();
   renderTabs();
   if (current && current.kind === 'stack') renderStack();
   if (state) {
@@ -730,6 +735,83 @@ async function loadHistory() {
   $('historyCount').classList.toggle('hidden', !entries.length);
 }
 
+// ---------- Actualizaciones ----------
+// Las notas de la release traen la lista de cambios como «- texto».
+function noteLines(notes) {
+  return (notes || '').split('\n').map((l) => l.trim()).filter((l) => /^[-*•]\s+/.test(l))
+    .map((l) => l.replace(/^[-*•]\s+/, '')).slice(0, 12);
+}
+
+function renderUpdate() {
+  $('updateBtn').classList.toggle('hidden', !update);
+  $('updateStatus').textContent = updateCheck ? tr(updateCheck.key, updateCheck.params)
+    : appVersion ? tr('update.installed', { version: appVersion }) : '';
+  if (!update) return;
+  $('updateBtn').title = `${tr('update.available')} · v${update.version}`;
+  $('updateVersions').textContent = tr('update.versions', { version: update.version, current: update.current });
+  const lines = noteLines(update.notes);
+  $('updateNotes').replaceChildren(...lines.map((l) => el('li', {}, l)));
+  $('updateNotesWrap').classList.toggle('hidden', !lines.length);
+}
+
+function showUpdate(open = true) {
+  if (open && !update) return;
+  if (!open && updating) return; // no se cierra a mitad de la instalación
+  if (open) toggleSettings(false);
+  $('updateSheet').classList.toggle('hidden', !open);
+}
+
+function setUpdateBusy(busy) {
+  updating = busy;
+  for (const id of ['updateInstall', 'updateLater', 'updateSkip']) $(id).disabled = busy;
+  $('updateProgress').classList.toggle('hidden', !busy);
+}
+
+function setUpdateProgress(p) {
+  const known = typeof p === 'number';
+  $('updateProgress').classList.toggle('indeterminate', p === null);
+  $('updateBar').style.width = p === 'installing' ? '100%' : known ? `${Math.round(p * 100)}%` : '';
+  $('updateProgressText').textContent = p === 'installing' ? tr('update.installing')
+    : tr('update.downloading', { pct: known ? `${Math.round(p * 100)} %` : '' }).trim();
+}
+
+async function installUpdate() {
+  if (updating || !update) return;
+  $('updateError').classList.add('hidden');
+  $('updateManual').classList.add('hidden');
+  setUpdateBusy(true);
+  setUpdateProgress(0);
+  try {
+    await overlay.installUpdate(setUpdateProgress); // al terminar, la app se reinicia
+  } catch (err) {
+    setUpdateBusy(false);
+    $('updateError').textContent = tr('update.failed', { error: errorText(err) });
+    $('updateError').classList.remove('hidden');
+    $('updateManual').classList.remove('hidden');
+  }
+}
+
+async function checkUpdateNow() {
+  updateCheck = { key: 'update.checking' };
+  $('checkUpdate').disabled = true;
+  renderUpdate();
+  try {
+    const found = await overlay.checkUpdate();
+    if (found) {
+      update = found;
+      updateCheck = { key: 'update.found', params: { version: found.version } };
+      renderUpdate();
+      showUpdate(true);
+    } else {
+      updateCheck = { key: 'update.upToDate' };
+    }
+  } catch {
+    updateCheck = { key: 'update.checkFailed' };
+  }
+  $('checkUpdate').disabled = false;
+  renderUpdate();
+}
+
 // ---------- Ajustes ----------
 function toggleSettings(open = $('settings').classList.contains('hidden')) {
   $('settings').classList.toggle('hidden', !open);
@@ -749,6 +831,8 @@ async function loadSettings() {
   $('autoSearch').checked = cfg.autoSearch;
   $('focusOnShow').checked = cfg.focusOnShow;
   $('restoreClipboard').checked = cfg.restoreClipboard;
+  $('autoUpdate').checked = cfg.autoUpdate;
+  appVersion = cfg.version || '';
   $('contact').value = cfg.contact || '';
   $('version').textContent = cfg.version ? `v${cfg.version}` : '';
   showBudget(cfg.budget);
@@ -760,6 +844,12 @@ async function loadSettings() {
 overlay.onItem(loadItem);
 overlay.onLoading((info) => setStatus({ message: info.message, persist: true }));
 overlay.onError((info) => setStatus({ message: info.message, isError: true }));
+overlay.onUpdate((found) => {
+  if (updating) return;
+  update = found;
+  renderUpdate();
+  showUpdate(true);
+});
 
 $('search').addEventListener('click', search);
 $('more').addEventListener('click', more);
@@ -802,11 +892,23 @@ $('baseCurrency').addEventListener('change', (e) => {
   overlay.setConfig({ baseCurrency }); // se rehace el objeto y los precios en la nueva divisa
 });
 $('position').addEventListener('change', (e) => overlay.setConfig({ position: e.target.value }));
-for (const id of ['autoSearch', 'focusOnShow', 'restoreClipboard']) {
+for (const id of ['autoSearch', 'focusOnShow', 'restoreClipboard', 'autoUpdate']) {
   $(id).addEventListener('change', (e) => overlay.setConfig({ [id]: e.target.checked }));
 }
 $('contact').addEventListener('change', (e) => overlay.setConfig({ contact: e.target.value.trim() }));
 $('quit').addEventListener('click', () => overlay.quit());
+$('checkUpdate').addEventListener('click', checkUpdateNow);
+$('updateBtn').addEventListener('click', () => showUpdate(true));
+$('updateInstall').addEventListener('click', installUpdate);
+$('updateLater').addEventListener('click', () => showUpdate(false));
+$('updateManual').addEventListener('click', () => overlay.openReleases());
+$('updateSkip').addEventListener('click', () => {
+  overlay.setConfig({ skipVersion: update.version });
+  update = null;
+  showUpdate(false);
+  renderUpdate();
+});
+$('updateSheet').addEventListener('click', (e) => { if (e.target === $('updateSheet')) showUpdate(false); });
 $('exportHistory').addEventListener('click', async () => {
   try {
     const file = await overlay.exportHistory();
@@ -836,9 +938,11 @@ $('clearHistory').addEventListener('click', async (e) => {
 
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
-    if (!$('settings').classList.contains('hidden')) toggleSettings(false);
+    if (!$('updateSheet').classList.contains('hidden')) showUpdate(false);
+    else if (!$('settings').classList.contains('hidden')) toggleSettings(false);
     else overlay.hide();
-  } else if (e.key === 'Enter' && tab === 'item' && state && !e.target.matches('select, button')) search();
+  } else if (e.key === 'Enter' && tab === 'item' && state && !e.target.matches('select, button')
+    && $('updateSheet').classList.contains('hidden')) search();
 });
 
 ICONS.hydrate();

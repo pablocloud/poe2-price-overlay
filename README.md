@@ -22,7 +22,8 @@
 - 🪶 **Tiny**: a small installer built with [Tauri](https://tauri.app). It uses your system's web view instead of bundling a whole browser.
 - 🧭 **Stays out of your way**: always on top, it does not steal focus from the game, and your clipboard is restored after reading the item.
 - 🌍 **English and Spanish**: the whole UI, the affixes and the listings. The game language is detected automatically.
-- 🔒 **Private**: no account, no ads, no telemetry. It only talks to the official trade site and poe.ninja.
+- 🔄 **Updates itself**: when a new version is out, it tells you what changed and installs it with one click.
+- 🔒 **Private**: no account, no ads, no telemetry. It only talks to the official trade site, poe.ninja and GitHub (for updates).
 
 <table>
 <tr>
@@ -39,7 +40,7 @@
 | **Windows** 10 / 11 | [POE2-Price-Overlay-Windows-Setup.exe](../../releases/latest/download/POE2-Price-Overlay-Windows-Setup.exe) · [.msi](../../releases/latest/download/POE2-Price-Overlay-Windows.msi) |
 | **Linux** | [.AppImage](../../releases/latest/download/POE2-Price-Overlay-Linux.AppImage) · [.deb](../../releases/latest/download/POE2-Price-Overlay-Linux.deb) · [.rpm](../../releases/latest/download/POE2-Price-Overlay-Linux.rpm) |
 
-These links always point to the latest version. Every version, its changes and the SHA-256 checksums are on the **[Releases page](../../releases)**. To update, install the new version over the old one: your settings and history are kept.
+These links always point to the latest version. Every version, its changes and the SHA-256 checksums are on the **[Releases page](../../releases)**. You only need to install it once: the app updates itself (see [Automatic updates](#automatic-updates)).
 
 <details>
 <summary><b>macOS says the app “can’t be opened” or “Apple could not verify it”</b></summary>
@@ -114,6 +115,9 @@ Listings show GGG's own tier for each affix, merged lines included (`P7+S2`). Im
 ### Currency and stackables
 Orbs, runes, essences, soul cores… show the poe.ninja price per unit and for the whole stack. One click shows live offers from GGG's currency exchange.
 
+### Automatic updates
+The app checks for a new version when it starts and every 6 hours. If there is one, a notice shows what changed with three choices: **Update now**, **Later** or **Skip this version**. It downloads with a progress bar, installs and restarts on its own, and your settings and history are kept. Every update is signed: the app checks the signature before installing and refuses any file that was not published from this repository. You can turn off the automatic check or check by hand in ⚙.
+
 ### History
 Every item you check is saved with its prices, and you can export it to CSV (it opens fine in Excel).
 
@@ -128,6 +132,7 @@ Every item you check is saved with its prices, and you can export it to CSV (it 
 | Search as soon as an item is copied | On | Turn it off to search only when you press Search |
 | Take focus from the game | Off | The window appears without stealing focus and takes it when you click it |
 | Restore the clipboard | On | After reading the item, the clipboard gets back what it had before |
+| Check for updates automatically | On | At start and every 6 hours. “Check now” does it by hand |
 
 ## Is it allowed?
 
@@ -137,7 +142,7 @@ Yes. It works like the price checkers GGG already tolerates:
 - It uses the public trade API and **respects GGG's rate limits**. It follows the server's real counters, shows how many searches you have left, warns you instead of searching when you are close to the limit, and serves identical searches from a 3-minute cache.
 - In ⚙ you can add a contact to the User-Agent, as GGG asks of third-party tools.
 
-**Privacy.** There is no account and no telemetry. The app only connects to `pathofexile.com` (trade search) and `poe.ninja` (currency prices). Settings and history stay on your computer.
+**Privacy.** There is no account and no telemetry. The app only connects to `pathofexile.com` (trade search), `poe.ninja` (currency prices) and `github.com` (to check for updates). Settings and history stay on your computer.
 
 ## FAQ
 
@@ -173,14 +178,20 @@ npm run preview     # UI with sample data in the browser, no Tauri or network ne
 npm run assets      # regenerate icons, installer background, screenshots and banner (macOS + Chrome)
 npm run tiers       # refresh the tier table (src/tiers-data.js) after a game patch
 npm run check-tiers # compare calculated tiers with GGG's on real listings (a few API requests)
+npm run test-update # real update from X.Y.Z to X.Y.Z+1 with a local server (macOS)
 ```
 
 ### Releases
 
-Every push to `main` runs the tests and the [Build & Release workflow](.github/workflows/release.yml). It builds the installers for macOS (one universal `.dmg`), Windows and Linux, and publishes them on Releases as `vX.Y.Z`, the version in `package.json`. Nothing is published unless all three systems build.
+Every push to `main` runs the tests and the [Build & Release workflow](.github/workflows/release.yml). It builds the installers for macOS (one universal `.dmg`), Windows and Linux, and publishes them on Releases as `vX.Y.Z`, the version in `package.json`. Nothing is published unless all three systems build. The installers are signed for the updater, and the release gets a `latest.json`, the file the app checks for new versions.
+
+**Before the first release** (once per repository):
+1. `npm run set-repo -- owner/repo` points the updater and the download links to your repository. The workflow stops if they do not match.
+2. Create the signing key with `npx tauri signer generate -w ~/.tauri/poe2-price-overlay.key`. Put its public key (`.key.pub`) in `plugins.updater.pubkey` in `src-tauri/tauri.conf.json`.
+3. In GitHub, go to **Settings › Secrets and variables › Actions** and add the secret `TAURI_SIGNING_PRIVATE_KEY` with the contents of the private key. If the key has a password, also add `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`. Keep a backup of the key: without it, installed copies cannot be updated.
 
 - **New version:** `npm version patch` (or `minor` / `major`) bumps the version in `package.json`, `tauri.conf.json` and `Cargo.toml` and commits it. Then `git push`. A new release is created with the list of changes.
-- **Same version:** a push without a version bump replaces the installers of the current release, so the download links always have the latest build.
+- **Same version:** a push without a version bump replaces the installers of the current release, so the download links always have the latest build. Installed apps are only told about new version numbers.
 - Pushes that only change Markdown files or `docs/` do not trigger a build. You can also run the workflow by hand from the Actions tab.
 
 ### Project structure
@@ -197,6 +208,7 @@ Every push to `main` runs the tests and the [Build & Release workflow](.github/w
 | `src/tiers.js`, `src/tiers-data.js` | Tier of each affix worked out from its value (table built by `npm run tiers` from [repoe-fork](https://repoe-fork.github.io/poe2/)) |
 | `src/i18n.js` | All UI text in every language |
 | `scripts/publish-release.sh` | Creates or updates the GitHub release (used by the workflow) |
+| `scripts/updater-manifest.js` | Writes `latest.json` with the signature of each installer |
 
 **Adding a language:** add an entry in `src/i18n.js` and its trade site in `SITES` (`src/trade.js`). `test/i18n.test.js` tells you if any text is missing.
 
@@ -208,7 +220,6 @@ Bug reports and pull requests are welcome. If an item is not recognised or a pri
 
 - The median uses the 10 cheapest listings.
 - poe.ninja does not price everything (lineage gems, for example). Those prices stay in their original currency.
-- No automatic updates yet. New versions are on the Releases page.
 - Spanish item headers (`Clase de objeto`, `Rareza`…) have not been tested with the real game client yet.
 
 ## Credits

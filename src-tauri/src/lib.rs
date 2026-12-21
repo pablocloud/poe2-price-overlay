@@ -348,6 +348,8 @@ struct AppInfo {
     version: String,
     smoke: bool,
     smoke_script: bool,
+    /// "1": prueba completa; "update": prueba de actualización (ver smoke.js).
+    smoke_mode: String,
 }
 
 #[tauri::command]
@@ -360,6 +362,7 @@ fn app_info(app: AppHandle, shared: State<Shared>) -> AppInfo {
         version: app.package_info().version.to_string(),
         smoke: shared.smoke,
         smoke_script: shared.smoke_script,
+        smoke_mode: std::env::var("POE2_OVERLAY_SMOKE").unwrap_or_default(),
     }
 }
 
@@ -393,11 +396,23 @@ fn quit_app(app: AppHandle) {
     app.exit(0);
 }
 
+/// Con POE2_OVERLAY_SMOKE_LOG, las líneas de la prueba también se añaden a ese archivo: tras
+/// actualizarse, macOS reinicia la app con LaunchServices y su salida ya no llega a la terminal.
+fn smoke_file_line(line: &str) {
+    if let Ok(path) = std::env::var("POE2_OVERLAY_SMOKE_LOG") {
+        use std::io::Write;
+        if let Ok(mut file) = std::fs::OpenOptions::new().create(true).append(true).open(path) {
+            let _ = writeln!(file, "{line}");
+        }
+    }
+}
+
 /// Fin de la prueba de extremo a extremo: imprime el informe y sale con su resultado.
 #[tauri::command]
 fn smoke_done(app: AppHandle, shared: State<Shared>, report: String, ok: bool) {
     if shared.smoke {
         println!("{report}");
+        smoke_file_line(&report);
         app.exit(if ok { 0 } else { 1 });
     }
 }
@@ -407,6 +422,7 @@ fn smoke_done(app: AppHandle, shared: State<Shared>, report: String, ok: bool) {
 fn smoke_log(shared: State<Shared>, msg: String) {
     if shared.smoke {
         eprintln!("[js] {msg}");
+        smoke_file_line(&format!("[js] {msg}"));
     }
 }
 
@@ -415,7 +431,8 @@ fn smoke_log(shared: State<Shared>, msg: String) {
 pub fn run() {
     let smoke_var = std::env::var("POE2_OVERLAY_SMOKE").unwrap_or_default();
     let smoke = !smoke_var.is_empty();
-    let smoke_script = smoke_var == "1";
+    // "1": prueba completa; "update": comprueba e instala una actualización (scripts/test-update.sh).
+    let smoke_script = smoke_var == "1" || smoke_var == "update";
     let mut builder = tauri::Builder::default();
     if !smoke {
         // Una sola instancia: abrirla otra vez solo muestra la ventana.
@@ -428,6 +445,9 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_clipboard_manager::init())
+        // Actualizaciones firmadas desde GitHub Releases (plugins.updater en tauri.conf.json).
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_process::init())
         .plugin(
             tauri_plugin_global_shortcut::Builder::new()
                 .with_handler(|app, _shortcut, event| {

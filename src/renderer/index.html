@@ -17,6 +17,7 @@
       <button id="tabHistory" class="tab" data-tab="history" data-icon="clock" data-icon-size="14"><span data-i18n="tab.history"></span><span id="historyCount" class="count hidden"></span></button>
     </nav>
     <div class="actions">
+      <button id="updateBtn" class="icon update-pill hidden" data-icon="download" data-icon-size="15" data-i18n-title="update.available"></button>
       <button id="pin" class="icon" data-i18n-title="btn.pin">
         <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4h6l-1 6 3 3H7l3-3z"/><path d="M12 13v7"/></svg>
       </button>
@@ -191,11 +192,45 @@
           <label class="row switch"><span data-i18n="settings.restoreClipboard"></span> <input type="checkbox" id="restoreClipboard"></label>
         </div>
         <div class="group">
+          <div class="group-label" data-i18n="settings.updates"></div>
+          <label class="row switch"><span data-i18n="settings.autoUpdate"></span> <input type="checkbox" id="autoUpdate"></label>
+          <div class="row"><span id="updateStatus" class="hint"></span> <button id="checkUpdate" class="ghost mini"><span data-i18n="settings.checkNow"></span></button></div>
+        </div>
+        <div class="group">
           <div class="group-label" data-i18n="settings.contact"></div>
           <input id="contact" type="text" data-i18n-placeholder="settings.contactPlaceholder">
         </div>
         <p class="hint" id="hotkeyHint"></p>
         <button id="quit" class="ghost danger wide" data-i18n="settings.quit"></button>
+      </div>
+    </div>
+
+    <!-- Aviso de versión nueva -->
+    <div id="updateSheet" class="sheet center hidden" role="dialog" aria-modal="true" aria-labelledby="updateTitle">
+      <div class="sheet-body update-card">
+        <div class="update-head">
+          <div class="update-ico" data-icon="download" data-icon-size="22"></div>
+          <div>
+            <div id="updateTitle" class="sheet-title" data-i18n="update.title"></div>
+            <div id="updateVersions" class="hint"></div>
+          </div>
+        </div>
+        <div id="updateNotesWrap" class="update-notes">
+          <div class="group-label" data-i18n="update.changes"></div>
+          <ul id="updateNotes"></ul>
+        </div>
+        <div id="updateProgress" class="update-progress hidden">
+          <div class="bar"><i id="updateBar"></i></div>
+          <span id="updateProgressText" class="hint"></span>
+        </div>
+        <p id="updateError" class="update-error hidden"></p>
+        <p id="updateHint" class="hint" data-i18n="update.restartHint"></p>
+        <div class="update-actions">
+          <button id="updateInstall" class="primary" data-icon="download" data-icon-size="15"><span data-i18n="update.install"></span></button>
+          <button id="updateManual" class="ghost hidden" data-icon="external" data-icon-size="14"><span data-i18n="update.manual"></span></button>
+          <button id="updateLater" class="ghost"><span data-i18n="update.later"></span></button>
+        </div>
+        <button id="updateSkip" class="link"><span data-i18n="update.skip"></span></button>
       </div>
     </div>
 

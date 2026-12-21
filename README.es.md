@@ -22,7 +22,8 @@
 - 🪶 **Ligera**: un instalador pequeño, hecho con [Tauri](https://tauri.app), que usa el navegador del sistema en vez de llevar uno dentro.
 - 🧭 **No estorba**: siempre encima, no le quita el foco al juego y te devuelve el portapapeles después de leer el objeto.
 - 🌍 **En español e inglés**: toda la interfaz, los afijos y los anuncios. El idioma del juego se detecta solo.
-- 🔒 **Privada**: sin cuenta, sin anuncios y sin telemetría. Solo se conecta a la web oficial de trade y a poe.ninja.
+- 🔄 **Se actualiza sola**: cuando sale una versión nueva te cuenta qué cambia y la instala con un clic.
+- 🔒 **Privada**: sin cuenta, sin anuncios y sin telemetría. Solo se conecta a la web oficial de trade, a poe.ninja y a GitHub (para las actualizaciones).
 
 <table>
 <tr>
@@ -39,7 +40,7 @@
 | **Windows** 10 / 11 | [POE2-Price-Overlay-Windows-Setup.exe](../../releases/latest/download/POE2-Price-Overlay-Windows-Setup.exe) · [.msi](../../releases/latest/download/POE2-Price-Overlay-Windows.msi) |
 | **Linux** | [.AppImage](../../releases/latest/download/POE2-Price-Overlay-Linux.AppImage) · [.deb](../../releases/latest/download/POE2-Price-Overlay-Linux.deb) · [.rpm](../../releases/latest/download/POE2-Price-Overlay-Linux.rpm) |
 
-Estos enlaces bajan siempre la última versión. Todas las versiones, sus cambios y las sumas SHA-256 están en la **[página de Releases](../../releases)**. Para actualizar, instala la versión nueva encima de la anterior: se conservan los ajustes y el historial.
+Estos enlaces bajan siempre la última versión. Todas las versiones, sus cambios y las sumas SHA-256 están en la **[página de Releases](../../releases)**. Solo hay que instalarla una vez: la app se actualiza sola (ver [Actualizaciones automáticas](#actualizaciones-automáticas)).
 
 <details>
 <summary><b>macOS dice que la app «no se puede abrir» o que «Apple no ha podido verificarla»</b></summary>
@@ -114,6 +115,9 @@ En los anuncios se ve el tier que da GGG para cada afijo, también en las línea
 ### Divisas y objetos apilables
 Orbes, runas, esencias, núcleos de alma… muestran el precio de poe.ninja por unidad y de la pila entera. Con un clic, las ofertas del mercado de cambio de GGG.
 
+### Actualizaciones automáticas
+La app busca versiones nuevas al abrirse y cada 6 horas. Si hay una, un aviso te cuenta qué cambia y te deja elegir: **Actualizar ahora**, **Más tarde** u **Omitir esta versión**. La descarga lleva barra de progreso, se instala y la app se reinicia sola, y se conservan los ajustes y el historial. Cada actualización va firmada: la app comprueba la firma antes de instalar y rechaza cualquier archivo que no se haya publicado desde este repositorio. En ⚙ puedes desactivar la búsqueda automática o buscar a mano.
+
 ### Historial
 Cada objeto consultado se guarda con sus precios y se puede exportar a CSV (se abre bien en Excel).
 
@@ -128,6 +132,7 @@ Cada objeto consultado se guarda con sus precios y se puede exportar a CSV (se a
 | Buscar nada más copiar | Sí | Si lo desactivas, solo busca al pulsar Buscar |
 | Quitar el foco al juego | No | La ventana aparece sin quitar el foco y lo toma cuando haces clic en ella |
 | Devolver el portapapeles | Sí | Tras leer el objeto, el portapapeles vuelve a tener lo que había antes |
+| Buscar actualizaciones automáticamente | Sí | Al abrir la app y cada 6 horas. «Buscar ahora» lo hace a mano |
 
 ## ¿Está permitido?
 
@@ -137,7 +142,7 @@ Sí. Funciona como los tasadores que GGG ya tolera:
 - Usa la API pública de trade y **respeta los límites de GGG**. Sigue el recuento real del servidor, muestra cuántas búsquedas te quedan, avisa en lugar de buscar si estás cerca del límite y sirve las búsquedas idénticas desde una caché de 3 minutos.
 - En ⚙ puedes añadir un contacto al User-Agent, como pide GGG a las herramientas de terceros.
 
-**Privacidad.** No hay cuenta ni telemetría. La app solo se conecta a `pathofexile.com` (búsquedas de trade) y a `poe.ninja` (precios de divisas). Los ajustes y el historial se quedan en tu ordenador.
+**Privacidad.** No hay cuenta ni telemetría. La app solo se conecta a `pathofexile.com` (búsquedas de trade), a `poe.ninja` (precios de divisas) y a `github.com` (para buscar actualizaciones). Los ajustes y el historial se quedan en tu ordenador.
 
 ## Preguntas frecuentes
 
@@ -173,14 +178,20 @@ npm run preview     # interfaz con datos de ejemplo en el navegador, sin Tauri n
 npm run assets      # regenera iconos, fondo del instalador, capturas y portada (macOS + Chrome)
 npm run tiers       # actualiza la tabla de tiers (src/tiers-data.js) tras un parche del juego
 npm run check-tiers # compara los tiers calculados con los de GGG en anuncios reales (pocas peticiones a la API)
+npm run test-update # actualización real de X.Y.Z a X.Y.Z+1 con un servidor local (macOS)
 ```
 
 ### Versiones
 
-Cada push a `main` pasa las pruebas y lanza el [workflow Build & Release](.github/workflows/release.yml). Compila los instaladores de macOS (un `.dmg` universal), Windows y Linux y los publica en Releases como `vX.Y.Z`, la versión de `package.json`. No se publica nada si alguno de los tres sistemas no compila.
+Cada push a `main` pasa las pruebas y lanza el [workflow Build & Release](.github/workflows/release.yml). Compila los instaladores de macOS (un `.dmg` universal), Windows y Linux y los publica en Releases como `vX.Y.Z`, la versión de `package.json`. No se publica nada si alguno de los tres sistemas no compila. Los instaladores se firman para el actualizador y la release lleva un `latest.json`, el archivo que consulta la app para saber si hay versión nueva.
+
+**Antes de la primera versión** (una vez por repositorio):
+1. `npm run set-repo -- dueño/repositorio` apunta el actualizador y los enlaces de descarga a tu repositorio. El workflow se detiene si no coinciden.
+2. Crea la clave de firma con `npx tauri signer generate -w ~/.tauri/poe2-price-overlay.key`. Pon su clave pública (`.key.pub`) en `plugins.updater.pubkey` de `src-tauri/tauri.conf.json`.
+3. En GitHub, ve a **Settings › Secrets and variables › Actions** y añade el secret `TAURI_SIGNING_PRIVATE_KEY` con el contenido de la clave privada. Si la clave tiene contraseña, añade también `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`. Guarda una copia de la clave: sin ella, las copias instaladas no se pueden actualizar.
 
 - **Versión nueva:** `npm version patch` (o `minor` / `major`) sube la versión en `package.json`, `tauri.conf.json` y `Cargo.toml` y hace el commit. Después, `git push`. Se crea una release nueva con la lista de cambios.
-- **Misma versión:** un push sin subir la versión sustituye los instaladores de la release actual, así los enlaces de descarga tienen siempre la última compilación.
+- **Misma versión:** un push sin subir la versión sustituye los instaladores de la release actual, así los enlaces de descarga tienen siempre la última compilación. A las apps instaladas solo se les avisa de números de versión nuevos.
 - Los pushes que solo cambian archivos Markdown o `docs/` no compilan. También puedes lanzar el workflow a mano desde la pestaña Actions.
 
 ### Estructura del proyecto
@@ -197,6 +208,7 @@ Cada push a `main` pasa las pruebas y lanza el [workflow Build & Release](.githu
 | `src/tiers.js`, `src/tiers-data.js` | Tier de cada afijo calculado por su valor (tabla generada con `npm run tiers` a partir de [repoe-fork](https://repoe-fork.github.io/poe2/)) |
 | `src/i18n.js` | Todos los textos de la interfaz en cada idioma |
 | `scripts/publish-release.sh` | Crea o actualiza la release de GitHub (lo usa el workflow) |
+| `scripts/updater-manifest.js` | Escribe `latest.json` con la firma de cada instalador |
 
 **Añadir un idioma:** nueva entrada en `src/i18n.js` y su web de trade en `SITES` (`src/trade.js`). La prueba `test/i18n.test.js` avisa si falta algún texto.
 
@@ -208,7 +220,6 @@ Los avisos de fallos y los pull requests son bienvenidos. Si un objeto no se rec
 
 - La mediana se calcula sobre los 10 anuncios más baratos.
 - poe.ninja no tiene precio de todo (por ejemplo, de las gemas de linaje). En ese caso el precio queda en su divisa original.
-- Todavía no hay actualizaciones automáticas. Las versiones nuevas están en la página de Releases.
 - Los textos de cabecera en español (`Clase de objeto`, `Rareza`…) aún no se han probado con el juego real.
 
 ## Créditos

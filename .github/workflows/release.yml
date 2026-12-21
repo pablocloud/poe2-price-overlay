@@ -6,6 +6,8 @@
 # - Los archivos tienen nombre fijo (POE2-Price-Overlay-macOS.dmg…), así los enlaces
 #   releases/latest/download/… del README siempre bajan la última versión.
 # - Solo se publica si compilan los tres sistemas; si falla uno, la release no cambia.
+# - Los instaladores se firman con el secret TAURI_SIGNING_PRIVATE_KEY y se publica latest.json:
+#   la app lo consulta para avisar de la versión nueva e instalarla (plugins.updater en tauri.conf.json).
 name: Build & Release
 
 on:
@@ -34,6 +36,21 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
+
+      - name: Check updater setup
+        env:
+          KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+        run: |
+          want="https://github.com/${GITHUB_REPOSITORY}/releases/latest/download/latest.json"
+          got=$(node -p "require('./src-tauri/tauri.conf.json').plugins.updater.endpoints[0]")
+          if [ "${got,,}" != "${want,,}" ]; then
+            echo "::error::La app buscaría actualizaciones en $got. Ejecuta: npm run set-repo -- ${GITHUB_REPOSITORY}"
+            exit 1
+          fi
+          if [ -z "$KEY" ]; then
+            echo "::error::Falta el secret TAURI_SIGNING_PRIVATE_KEY (Settings › Secrets and variables › Actions). Sin él no se pueden firmar las actualizaciones."
+            exit 1
+          fi
 
   build:
     name: Build ${{ matrix.name }}
@@ -87,8 +104,12 @@ jobs:
 
       - name: Build installers
         shell: bash
+        env:
+          # Firma de las actualizaciones (el .sig de cada instalador y el .app.tar.gz de macOS).
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: |
-          build() { npx tauri build ${{ matrix.args }}; }
+          build() { npx tauri build ${{ matrix.args }} --config src-tauri/tauri.release.conf.json; }
           if [ "$RUNNER_OS" = macOS ]; then
             # Con CI=true Tauri no decora el .dmg (fondo y posición de iconos).
             # Primero se intenta decorado; si Finder falla en el runner, se repite sin decorar.
@@ -109,13 +130,16 @@ jobs:
             [ ${#files[@]} -eq 1 ] || { echo "::error::Se esperaba un archivo para $2 y hay ${#files[@]}"; exit 1; }
             cp "${files[0]}" "out/$1"
           }
+          # take2: el instalador y su firma para el actualizador (.sig).
+          take2() { take "$1" "$2"; take "$1.sig" "$2.sig"; }
           case "$RUNNER_OS" in
-            macOS)   take POE2-Price-Overlay-macOS.dmg        "$B/dmg/*.dmg" ;;
-            Windows) take POE2-Price-Overlay-Windows-Setup.exe "$B/nsis/*-setup.exe"
-                     take POE2-Price-Overlay-Windows.msi       "$B/msi/*.msi" ;;
-            Linux)   take POE2-Price-Overlay-Linux.AppImage    "$B/appimage/*.AppImage"
-                     take POE2-Price-Overlay-Linux.deb         "$B/deb/*.deb"
-                     take POE2-Price-Overlay-Linux.rpm         "$B/rpm/*.rpm" ;;
+            macOS)   take  POE2-Price-Overlay-macOS.dmg          "$B/dmg/*.dmg"
+                     take2 POE2-Price-Overlay-macOS.app.tar.gz   "$B/macos/*.app.tar.gz" ;;
+            Windows) take2 POE2-Price-Overlay-Windows-Setup.exe  "$B/nsis/*-setup.exe"
+                     take2 POE2-Price-Overlay-Windows.msi        "$B/msi/*.msi" ;;
+            Linux)   take2 POE2-Price-Overlay-Linux.AppImage     "$B/appimage/*.AppImage"
+                     take2 POE2-Price-Overlay-Linux.deb          "$B/deb/*.deb"
+                     take2 POE2-Price-Overlay-Linux.rpm          "$B/rpm/*.rpm" ;;
           esac
           ls -l out
 

@@ -1,5 +1,5 @@
 // Datos de ejemplo para la vista previa (npm run preview) y las capturas del README.
-// ?view=empty|item|compare|stack  &lang=en|es  &settings=1
+// ?view=empty|item|compare|stack|history|update  &lang=en|es  &settings=1  &progress=0.42
 (function () {
   const q = new URLSearchParams(location.search);
   const view = q.get('view') || 'item';
@@ -56,8 +56,23 @@
   ];
   let n = 0;
   const handlers = [];
+  const updateHandlers = [];
+  const UPDATE = { version: '0.5.0', current: '0.4.0', notes: [
+    T('Actualizaciones automáticas con aviso', 'Automatic updates with a notice'),
+    T('Tier de todos los afijos con Ctrl+C normal', 'Tiers for every affix with a plain Ctrl+C'),
+    T('Precio de la pila entera en divisas', 'Whole-stack price for currency'),
+  ].map((l) => `- ${l}`).join('\n') };
   window.overlay = {
     onItem: (cb) => handlers.push(cb), onLoading() {}, onError() {},
+    onUpdate: (cb) => updateHandlers.push(cb),
+    async checkUpdate() { await new Promise((r) => setTimeout(r, 300)); return UPDATE; },
+    async installUpdate(onProgress) {
+      const stop = Number(q.get('progress') || 1);
+      for (let p = 0; p <= stop; p += 0.07) { onProgress(Math.min(p, stop)); await new Promise((r) => setTimeout(r, 120)); }
+      if (stop >= 1) { onProgress('installing'); await new Promise(() => {}); }
+      await new Promise(() => {});
+    },
+    openReleases() {},
     async search(spec) {
       await new Promise((r) => setTimeout(r, 250)); n++;
       const k = spec.stats.length;
@@ -71,7 +86,7 @@
       return { total: 6, url: '#', offers: [[0.08, 'chaos', 1.21, 812], [0.09, 'chaos', 1.36, 300], [1.25, 'exalted', 1.25, 120], [0.1, 'chaos', 1.51, 2400]].map(([per, currency, perBase, stock], i) => ({ per, currency, perBase, stock, account: people[i], indexed: new Date(Date.now() - i * 900e3).toISOString() })) };
     },
     async getHistory() { return HISTORY; }, async clearHistory() { return []; }, async exportHistory() { return null; },
-    async getConfig() { return { version: '0.4.0', lang: L, league: 'Standard', leagues: ['Standard', 'Hardcore'], baseCurrency: 'exalted', position: 'cursor', autoSearch: true, focusOnShow: false, restoreClipboard: true, contact: '', hotkey: 'Alt+Shift+P', langs: [{ id: 'en', label: 'English' }, { id: 'es', label: 'Español' }], currencies: Object.entries(names).map(([id, label]) => ({ id, label })), budget: 5 }; },
+    async getConfig() { return { version: '0.4.0', lang: L, league: 'Standard', leagues: ['Standard', 'Hardcore'], baseCurrency: 'exalted', position: 'cursor', autoSearch: true, focusOnShow: false, restoreClipboard: true, autoUpdate: true, contact: '', hotkey: 'Alt+Shift+P', langs: [{ id: 'en', label: 'English' }, { id: 'es', label: 'Español' }], currencies: Object.entries(names).map(([id, label]) => ({ id, label })), budget: 5 }; },
     async setConfig(p) { return p; }, hide() {}, pin() {}, quit() {}, openUrl() {},
   };
   const stack = { kind: 'stack', id: 's', lang: L, gameLang: 'en', currencyNames: names, baseCurrency: 'exalted',
@@ -80,6 +95,12 @@
   window.__mockStack = () => handlers.forEach((h) => h(stack));
   setTimeout(async () => {
     if (q.get('settings')) document.getElementById('settingsBtn').click();
+    if (view === 'update') {
+      window.__mockItem();
+      updateHandlers.forEach((h) => h(UPDATE));
+      if (q.get('progress')) setTimeout(() => document.getElementById('updateInstall').click(), 50);
+      return;
+    }
     if (view === 'empty') return;
     if (view === 'history') { document.getElementById('tabHistory').click(); return; }
     if (view === 'stack') { window.__mockStack(); setTimeout(() => document.getElementById('exchangeBtn').click(), 50); return; }
