@@ -9,6 +9,7 @@ use std::time::Duration;
 use serde::{Deserialize, Serialize};
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::TrayIconBuilder;
+use tauri::image::Image;
 use tauri::window::Color;
 use tauri::{
     AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, State, WebviewUrl, WebviewWindow,
@@ -323,8 +324,16 @@ fn create_tray(app: &AppHandle) -> tauri::Result<()> {
             "quit" => app.exit(0),
             _ => {}
         });
-    if let Some(icon) = app.default_window_icon() {
-        builder = builder.icon(icon.clone());
+    // macOS: silueta monocroma que se adapta a la barra de menú clara u oscura.
+    #[cfg(target_os = "macos")]
+    {
+        builder = builder
+            .icon(Image::from_bytes(include_bytes!("../icons/tray-template.png"))?)
+            .icon_as_template(true);
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        builder = builder.icon(Image::from_bytes(include_bytes!("../icons/tray.png"))?);
     }
     builder.build(app)?;
     Ok(())

@@ -1,13 +1,17 @@
 {
   "name": "poe2-price-overlay",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Overlay de precios para Path of Exile 2: copia un objeto con Ctrl+C y compara precios activando o quitando afijos.",
   "private": true,
   "scripts": {
     "start": "tauri dev",
     "build": "tauri build",
     "test": "node --test \"test/*.test.js\"",
-    "smoke": "node scripts/smoke.js"
+    "smoke": "node scripts/smoke.js",
+    "preview": "node scripts/preview/server.js",
+    "assets": "sh scripts/render-assets.sh",
+    "tiers": "node scripts/build-tiers.js",
+    "check-tiers": "node scripts/check-tiers.js"
   },
   "license": "MIT",
   "devDependencies": {

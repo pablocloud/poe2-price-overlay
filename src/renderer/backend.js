@@ -18,6 +18,7 @@
   const { TradeClient } = POE.trade;
   const { PriceBook, roundPrice } = POE.prices;
   const { History, toCSV } = POE.history;
+  const { assignTiers } = POE.tiers;
   const { t, normalizeLang, LANGS } = I18N;
 
   const TOGGLE_HOTKEY = 'Alt+Shift+P';
@@ -211,7 +212,9 @@
 
       const category = categoryFor(parsed.itemClass);
       const baseType = resolveBaseType(parsed, gd.baseTypes);
-      const mods = gd.statIndex.matchItem(parsed, category);
+      // Tiers calculados por el valor (Ctrl+C normal no los trae). Los únicos no tienen tiers.
+      const matched = gd.statIndex.matchItem(parsed, category);
+      const mods = parsed.rarity === 'unique' ? matched : assignTiers(matched, category);
 
       // Texto en el idioma de la interfaz: si coincide con el del juego, la línea tal cual.
       const display = (m) => {
@@ -250,6 +253,14 @@
           type: m.type,
           affix: m.affix || null,
           tier: m.tier || null,
+          tierCount: m.tierCount || null,
+          tierRange: m.tierRange || null,
+          tierCalculated: Boolean(m.tierCalculated),
+          tierAmbiguous: Boolean(m.tierAmbiguous),
+          tierMerged: Boolean(m.tierMerged),
+          tierOptions: m.tierOptions || null,
+          modLevel: m.modLevel || null,
+          hybrid: Boolean(m.hybrid),
           modName: m.modName || null,
           value: m.value,
           tierMin: m.tierMin ?? null,
@@ -277,6 +288,8 @@
           name: parsed.name || parsed.typeLine,
           base: baseType || '',
           category: currentItem.item.categoryLabel,
+          rarity: parsed.rarity,
+          cat: category,
           ilvl: parsed.itemLevel,
         });
       }
@@ -316,6 +329,8 @@
         name: currentItem.item.name,
         base: '',
         category: parsed.itemClass,
+        rarity: 'currency',
+        cat: 'currency',
         quantity: stack,
         listings: null,
         cheapest: unit[config.baseCurrency] ?? null,
@@ -347,7 +362,8 @@
         ...(item.explicitMods || []).map((m) => ({
           type: 'explicit',
           text: cleanMarkup(m.description || m),
-          tier: m.mods && m.mods[0] ? m.mods[0].tier : null,
+          // Tier de cada afijo de la línea ("P2", o "P7+S2" si el juego suma dos afijos en ella).
+          tier: m.mods && m.mods.length ? m.mods.map((x) => x.tier).filter(Boolean).join('+') || null : null,
         })),
         ...(item.desecratedMods || []).map((m) => ({ type: 'desecrated', text: cleanMarkup(m.description || m) })),
       ],
@@ -513,6 +529,7 @@
       ...config,
       leagues: leagues || [],
       hotkey: TOGGLE_HOTKEY,
+      version: info.version,
       langs: Object.entries(LANGS).map(([id, l]) => ({ id, label: l.label })),
       currencies: BASE_CURRENCIES.map((id) => ({ id, label: names[id] || id })),
       budget: budget(),

@@ -18,6 +18,13 @@
     '{ Suffix Modifier "of the Kiln" (Tier: 4) — Elemental, Fire, Resistance }', '+31(26-30)% to Fire Resistance',
     '{ Suffix Modifier "of Haast" (Tier: 6) — Elemental, Cold, Resistance }', '+12(11-15)% to Cold Resistance',
   ].join('\n');
+  // El mismo anillo copiado con Ctrl+C normal: sin tiers ni prefijo/sufijo del juego.
+  const RING_PLAIN = [
+    'Item Class: Rings', 'Rarity: Rare', 'Grim Loop', 'Ruby Ring', '--------',
+    'Requires: Level 40', '--------', 'Item Level: 80', '--------',
+    '+25% to Fire Resistance (implicit)', '--------',
+    '+63 to maximum Life', '+20 to Intelligence', '+31% to Fire Resistance', '+12% to Cold Resistance',
+  ].join('\n');
   const ALCHEMY = [
     'Item Class: Stackable Currency', 'Rarity: Currency', 'Orb of Alchemy', '--------',
     'Stack Size: 15/20', '--------', 'Upgrades a normal item to a rare item',
@@ -44,7 +51,7 @@
   try {
     // 1. Anillo raro copiado de un juego en inglés, interfaz en español.
     overlay._handleItemText(RING);
-    const listed = await until(() => $$('#results .listing').length > 0 || $('#status.error'));
+    const listed = await until(() => $$('#results .listing:not(.skeleton)').length > 0 || $('#status.error'));
     check('la búsqueda devuelve anuncios', listed && !$('#status.error'), $('#status.error') ? statusText() : '');
     check('modificadores traducidos', $('#mods').innerText.includes('a la vida máxima'));
     check('prefijos y sufijos separados', $$('.mod.prefix').length === 1 && $$('.mod.suffix').length === 3);
@@ -70,18 +77,29 @@
     await until(() => $('#mods').innerText.includes('to maximum Life'), 15000);
     check('cambio a inglés en caliente', $('#mods').innerText.includes('to maximum Life') && $$('#compare tbody tr').length === 2);
 
+    // 4b. Ctrl+C normal: la app calcula tier y prefijo/sufijo (sin buscar, para no gastar peticiones).
+    await overlay.setConfig({ autoSearch: false });
+    overlay._handleItemText(RING_PLAIN);
+    const calculated = () => $$('.mod .tier').some((t) => /60–79/.test(t.title));
+    await until(calculated, 15000);
+    const tiers = $$('.mod .tier').map((t) => t.textContent);
+    check('tiers calculados con Ctrl+C normal', tiers.join(' ') === 'T4 T5 T3 T7'
+      && $$('.mod.prefix').length === 1 && $$('.mod.suffix').length === 3, tiers.join(' '));
+    check('rango del tier al pasar el ratón', calculated(), ($('.mod.prefix .tier') || {}).title);
+    await overlay.setConfig({ autoSearch: true });
+
     // 5. Objeto apilable: precio de poe.ninja + mercado de cambio.
     overlay._handleItemText(ALCHEMY);
     await until(() => !$('#stackView').classList.contains('hidden') && $('#ninja').innerText.trim());
     check('precio de poe.ninja', /\d/.test($('#ninja').innerText), $('#ninja').innerText.replace(/\n/g, ' | '));
     $('#exchangeBtn').click();
-    await until(() => $$('#offers .listing').length > 0 || $('#status.error'));
-    check('ofertas del mercado de cambio', $$('#offers .listing').length > 0, $('#status.error') ? statusText() : '');
+    await until(() => $$('#offers .listing:not(.skeleton)').length > 0 || $('#status.error'));
+    check('ofertas del mercado de cambio', $$('#offers .listing:not(.skeleton)').length > 0, $('#status.error') ? statusText() : '');
 
     // 6. Historial.
     $('#tabHistory').click();
-    await until(() => $$('#historyTable tbody tr').length >= 2, 5000);
-    check('historial con los dos objetos', $$('#historyTable tbody tr').length === 2);
+    await until(() => $$('#historyList .hist').length >= 3, 5000);
+    check('historial con los tres objetos', $$('#historyList .hist').length === 3, `${$$('#historyList .hist').length}`);
   } catch (err) {
     check('sin excepciones', false, String((err && err.stack) || err));
   }

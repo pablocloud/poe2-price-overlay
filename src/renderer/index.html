@@ -6,158 +6,208 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <!-- data-i18n: texto; data-i18n-title / data-i18n-placeholder: atributos (ver src/i18n.js) -->
+  <!-- data-i18n: texto; data-i18n-title / data-i18n-placeholder: atributos (ver src/i18n.js). data-icon: icono de icons.js -->
   <header class="titlebar" data-tauri-drag-region>
+    <div class="brand" data-tauri-drag-region>
+      <img src="img/mark.svg" alt="" data-tauri-drag-region>
+      <span class="wordmark" data-tauri-drag-region>Price Overlay</span>
+    </div>
     <nav class="tabs" data-tauri-drag-region>
-      <button id="tabItem" class="tab active" data-tab="item" data-i18n="tab.item"></button>
-      <button id="tabHistory" class="tab" data-tab="history" data-i18n="tab.history"></button>
+      <button id="tabItem" class="tab active" data-tab="item" data-icon="tag" data-icon-size="14"><span data-i18n="tab.item"></span></button>
+      <button id="tabHistory" class="tab" data-tab="history" data-icon="clock" data-icon-size="14"><span data-i18n="tab.history"></span><span id="historyCount" class="count hidden"></span></button>
     </nav>
     <div class="actions">
-      <button id="pin" class="icon" data-i18n-title="btn.pin">📌</button>
-      <button id="settingsBtn" class="icon" data-i18n-title="btn.settings">⚙</button>
-      <button id="close" class="icon" data-i18n-title="btn.close">✕</button>
+      <button id="pin" class="icon" data-i18n-title="btn.pin">
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4h6l-1 6 3 3H7l3-3z"/><path d="M12 13v7"/></svg>
+      </button>
+      <button id="settingsBtn" class="icon" data-i18n-title="btn.settings">
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+      </button>
+      <button id="close" class="icon" data-i18n-title="btn.close">
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+      </button>
     </div>
   </header>
-  <section id="settings" class="panel hidden">
-    <div class="grid2">
-      <label><span data-i18n="settings.language"></span> <select id="lang"></select></label>
-      <label><span data-i18n="settings.league"></span> <select id="league"></select></label>
-      <label><span data-i18n="settings.baseCurrency"></span> <select id="baseCurrency"></select></label>
-      <label><span data-i18n="settings.position"></span>
-        <select id="position">
-          <option value="cursor" data-i18n="position.cursor"></option>
-          <option value="fixed" data-i18n="position.fixed"></option>
-        </select>
-      </label>
+
+  <div class="stage">
+    <main id="main">
+      <section id="viewItem">
+        <!-- Bienvenida -->
+        <div id="empty" class="empty">
+          <div class="hero-logo"><img src="img/icon.svg" alt=""></div>
+          <h1 data-i18n="empty.title"></h1>
+          <p class="lead" data-i18n="empty.subtitle"></p>
+          <ol class="steps">
+            <li><span class="step-ico" data-icon="mouse" data-icon-size="18"></span><span class="n">1</span><span data-i18n="empty.step1"></span></li>
+            <li><span class="step-ico" data-icon="keyboard" data-icon-size="18"></span><span class="n">2</span><span><span data-i18n="empty.step2"></span> <kbd>Ctrl</kbd> + <kbd>C</kbd></span></li>
+            <li><span class="step-ico" data-icon="currency" data-icon-size="18"></span><span class="n">3</span><span data-i18n="empty.step3"></span></li>
+          </ol>
+          <p class="hint tip" data-icon="spark" data-icon-size="13"><span data-i18n="empty.advanced"></span></p>
+          <p class="hint"><span data-i18n="empty.hotkey"></span> <span id="emptyHotkey"></span></p>
+        </div>
+
+        <!-- Equipo: búsqueda por afijos -->
+        <div id="itemView" class="hidden">
+          <div class="item-card" data-rarity="normal">
+            <div id="itemGlyph" class="glyph"></div>
+            <div class="item-text">
+              <div class="item-title"><span id="itemName" class="item-name"></span><span id="itemRarity" class="rarity-chip"></span></div>
+              <div id="itemBase" class="item-base"></div>
+              <div id="itemMeta" class="chips"></div>
+            </div>
+          </div>
+
+          <div id="priceCard" class="price-card idle">
+            <div class="price-top">
+              <span class="eyebrow" data-i18n="price.title"></span>
+              <span id="liquidity" class="liq hidden"></span>
+            </div>
+            <div class="price-cols">
+              <div class="stat"><div class="label" data-i18n="compare.cheapest"></div><div id="priceMin" class="value"></div></div>
+              <div class="stat"><div class="label" data-i18n="price.median"></div><div id="priceMed" class="value"></div></div>
+            </div>
+            <div id="priceChart" class="chart hidden"></div>
+            <div id="priceInfo" class="price-info"></div>
+          </div>
+
+          <div class="section-head">
+            <h2 data-icon="list" data-icon-size="14"><span data-i18n="mods.title"></span></h2>
+            <span id="modsCount" class="count"></span>
+            <div class="seg push" role="group">
+              <button data-select="all" data-i18n="quick.all"></button>
+              <button data-select="none" data-i18n="quick.none"></button>
+              <button data-select="prefix" data-i18n="quick.prefixShort"></button>
+              <button data-select="suffix" data-i18n="quick.suffixShort"></button>
+            </div>
+          </div>
+          <div id="mods" class="mods"></div>
+
+          <details id="filters" class="filters">
+            <summary data-icon="sliders" data-icon-size="14"><span data-i18n="filters.title"></span> <span id="filtersSummary" class="hint"></span></summary>
+            <div class="options">
+              <label class="opt"><input type="checkbox" id="useBase"> <span id="useBaseLabel"></span></label>
+              <label class="opt"><input type="checkbox" id="online" checked> <span data-i18n="opt.online"></span></label>
+              <label class="opt"><input type="checkbox" id="useIlvl"> <span data-i18n="opt.ilvl"></span> <input type="number" id="ilvl" class="num"></label>
+              <label class="opt"><input type="checkbox" id="useQuality"> <span data-i18n="opt.quality"></span> <input type="number" id="quality" class="num"></label>
+              <label class="opt"><input type="checkbox" id="useSockets"> <span data-i18n="opt.sockets"></span> <input type="number" id="sockets" class="num"></label>
+              <label class="opt"><span data-i18n="opt.corrupted"></span>
+                <select id="corrupted">
+                  <option value="any" data-i18n="opt.any"></option>
+                  <option value="true" data-i18n="opt.yes"></option>
+                  <option value="false" data-i18n="opt.no"></option>
+                </select>
+              </label>
+            </div>
+            <div class="filter-row">
+              <span class="hint" data-i18n="opt.minMode"></span>
+              <div id="minModeSeg" class="seg">
+                <button data-min="pct" data-i18n="min.pct"></button>
+                <button data-min="tier" data-i18n="min.tier"></button>
+                <button data-min="exact" data-i18n="min.exact"></button>
+              </div>
+              <select id="minMode" class="hidden">
+                <option value="pct"></option><option value="tier"></option><option value="exact"></option>
+              </select>
+            </div>
+            <label class="opt switch"><input type="checkbox" id="showMax"> <span data-i18n="mods.showMax"></span></label>
+          </details>
+
+          <div id="compareWrap" class="hidden">
+            <div class="section-head">
+              <h2 data-icon="layers" data-icon-size="14"><span data-i18n="compare.title"></span></h2>
+              <button id="clearCompare" class="mini push" data-i18n="compare.clear"></button>
+            </div>
+            <table id="compare" class="table">
+              <thead><tr>
+                <th data-i18n="compare.num"></th><th data-i18n="compare.used"></th><th class="num" data-i18n="compare.listings"></th>
+                <th class="num" data-i18n="compare.cheapest"></th><th class="num" data-i18n="price.median"></th>
+              </tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+
+          <div id="resultsTitle" class="section-head hidden">
+            <h2 data-icon="tag" data-icon-size="14"><span data-i18n="results.title"></span></h2>
+            <span id="resultsCount" class="count"></span>
+          </div>
+          <div id="results" class="results"></div>
+          <button id="more" class="more hidden" data-i18n="search.more"></button>
+        </div>
+
+        <!-- Apilables: poe.ninja + mercado de cambio -->
+        <div id="stackView" class="hidden">
+          <div class="item-card" data-rarity="currency">
+            <div class="glyph" data-icon="currency" data-icon-size="24"></div>
+            <div class="item-text">
+              <div class="item-title"><span id="stackName" class="item-name rarity-currency"></span><span class="rarity-chip" data-i18n="rarity.currency"></span></div>
+              <div id="stackMeta" class="chips"></div>
+            </div>
+          </div>
+          <div id="ninja" class="price-card"></div>
+          <div class="action-row">
+            <button id="exchangeBtn" class="primary" data-icon="search" data-icon-size="15"><span data-i18n="stack.offers"></span></button>
+            <button id="exchangeWeb" class="ghost hidden" data-icon="external" data-icon-size="14"><span data-i18n="search.openWebShort"></span></button>
+          </div>
+          <div id="offers"></div>
+        </div>
+      </section>
+
+      <section id="viewHistory" class="hidden">
+        <div class="section-head">
+          <h2 data-icon="clock" data-icon-size="14"><span data-i18n="tab.history"></span></h2>
+          <div class="push toolbar">
+            <button id="exportHistory" class="ghost" data-icon="download" data-icon-size="14"><span data-i18n="history.export"></span></button>
+            <button id="clearHistory" class="ghost danger" data-icon="trash" data-icon-size="14"><span data-i18n="history.clear"></span></button>
+          </div>
+        </div>
+        <div id="historyList" class="history-list"></div>
+        <div id="historyEmpty" class="empty-small hidden">
+          <div data-icon="clock" data-icon-size="28"></div>
+          <p data-i18n="history.empty"></p>
+        </div>
+      </section>
+    </main>
+
+    <!-- Ajustes: panel superpuesto -->
+    <div id="settings" class="sheet hidden">
+      <div class="sheet-body">
+        <div class="sheet-title"><span data-i18n="settings.title"></span><span id="version" class="hint"></span></div>
+        <div class="group">
+          <div class="group-label" data-i18n="settings.general"></div>
+          <label class="row"><span data-i18n="settings.language"></span> <select id="lang"></select></label>
+          <label class="row"><span data-i18n="settings.league"></span> <select id="league"></select></label>
+          <label class="row"><span data-i18n="settings.baseCurrency"></span> <select id="baseCurrency"></select></label>
+          <label class="row"><span data-i18n="settings.position"></span>
+            <select id="position">
+              <option value="cursor" data-i18n="position.cursor"></option>
+              <option value="fixed" data-i18n="position.fixed"></option>
+            </select>
+          </label>
+        </div>
+        <div class="group">
+          <div class="group-label" data-i18n="settings.behaviour"></div>
+          <label class="row switch"><span data-i18n="settings.autoSearch"></span> <input type="checkbox" id="autoSearch"></label>
+          <label class="row switch"><span data-i18n="settings.focusOnShow"></span> <input type="checkbox" id="focusOnShow"></label>
+          <label class="row switch"><span data-i18n="settings.restoreClipboard"></span> <input type="checkbox" id="restoreClipboard"></label>
+        </div>
+        <div class="group">
+          <div class="group-label" data-i18n="settings.contact"></div>
+          <input id="contact" type="text" data-i18n-placeholder="settings.contactPlaceholder">
+        </div>
+        <p class="hint" id="hotkeyHint"></p>
+        <button id="quit" class="ghost danger wide" data-i18n="settings.quit"></button>
+      </div>
     </div>
-    <fieldset>
-      <legend data-i18n="settings.behaviour"></legend>
-      <label class="check"><input type="checkbox" id="autoSearch"> <span data-i18n="settings.autoSearch"></span></label>
-      <label class="check"><input type="checkbox" id="focusOnShow"> <span data-i18n="settings.focusOnShow"></span></label>
-      <label class="check"><input type="checkbox" id="restoreClipboard"> <span data-i18n="settings.restoreClipboard"></span></label>
-    </fieldset>
-    <label><span data-i18n="settings.contact"></span>
-      <input id="contact" type="text" data-i18n-placeholder="settings.contactPlaceholder">
-    </label>
-    <p class="hint" id="hotkeyHint"></p>
-    <button id="quit" class="danger" data-i18n="settings.quit"></button>
-  </section>
 
-
-  <main id="main">
-    <div id="status" class="status hidden"></div>
-
-    <section id="viewItem">
-      <div id="empty" class="empty">
-        <p data-i18n="empty.copy"></p>
-        <p class="hint" data-i18n="empty.advanced"></p>
-      </div>
-
-      <!-- Equipo: búsqueda por afijos -->
-      <div id="itemView" class="hidden">
-        <div class="item-head">
-          <span id="itemName" class="item-name"></span>
-          <span id="itemBase" class="item-base"></span>
-          <div id="itemMeta" class="item-meta"></div>
-        </div>
-
-        <!-- Lo importante: precio más barato y mediana de la última búsqueda -->
-        <div id="priceCard" class="price-card idle">
-          <div class="price-cols">
-            <div><div class="label" data-i18n="compare.cheapest"></div><div id="priceMin" class="value">—</div></div>
-            <div><div class="label" data-i18n="price.median"></div><div id="priceMed" class="value">—</div></div>
-          </div>
-          <div id="priceInfo" class="price-info"></div>
-        </div>
-
-        <div id="mods" class="mods"></div>
-
-        <details id="filters" class="filters">
-          <summary><span data-i18n="filters.title"></span> <span id="filtersSummary" class="hint"></span></summary>
-          <div class="options">
-            <label><input type="checkbox" id="useBase"> <span id="useBaseLabel"></span></label>
-            <label><input type="checkbox" id="online" checked> <span data-i18n="opt.online"></span></label>
-            <label><input type="checkbox" id="useIlvl"> <span data-i18n="opt.ilvl"></span> <input type="number" id="ilvl" class="num"></label>
-            <label><input type="checkbox" id="useQuality"> <span data-i18n="opt.quality"></span> <input type="number" id="quality" class="num"></label>
-            <label><input type="checkbox" id="useSockets"> <span data-i18n="opt.sockets"></span> <input type="number" id="sockets" class="num"></label>
-            <label><span data-i18n="opt.corrupted"></span>
-              <select id="corrupted">
-                <option value="any" data-i18n="opt.any"></option>
-                <option value="true" data-i18n="opt.yes"></option>
-                <option value="false" data-i18n="opt.no"></option>
-              </select>
-            </label>
-          </div>
-          <div class="quick">
-            <button data-select="all" data-i18n="quick.all"></button>
-            <button data-select="none" data-i18n="quick.none"></button>
-            <button data-select="prefix" data-i18n="quick.prefix"></button>
-            <button data-select="suffix" data-i18n="quick.suffix"></button>
-          </div>
-          <div class="quick">
-            <label><span data-i18n="opt.minMode"></span>
-              <select id="minMode">
-                <option value="pct" data-i18n="min.pct"></option>
-                <option value="tier" data-i18n="min.tier"></option>
-                <option value="exact" data-i18n="min.exact"></option>
-              </select>
-            </label>
-            <label><input type="checkbox" id="showMax"> <span data-i18n="mods.showMax"></span></label>
-          </div>
-        </details>
-
-        <div id="compareWrap" class="hidden">
-          <h3><span data-i18n="compare.title"></span> <button id="clearCompare" class="mini" data-i18n="compare.clear"></button></h3>
-          <table id="compare" class="compare">
-            <thead><tr>
-              <th data-i18n="compare.num"></th><th data-i18n="compare.used"></th><th class="num" data-i18n="compare.listings"></th>
-              <th class="num" data-i18n="compare.cheapest"></th><th class="num" data-i18n="price.median"></th>
-            </tr></thead>
-            <tbody></tbody>
-          </table>
-        </div>
-
-        <h3 id="resultsTitle" class="hidden" data-i18n="results.title"></h3>
-        <div id="results" class="results"></div>
-        <button id="more" class="hidden" data-i18n="search.more"></button>
-      </div>
-
-      <!-- Apilables: poe.ninja + mercado de cambio -->
-      <div id="stackView" class="hidden">
-        <div class="item-head">
-          <div id="stackName" class="item-name rarity-currency"></div>
-          <div id="stackMeta" class="item-meta"></div>
-        </div>
-        <div id="ninja" class="ninja"></div>
-        <div class="search-row">
-          <button id="exchangeBtn" class="primary" data-i18n="stack.offers"></button>
-          <button id="exchangeWeb" class="link hidden" data-i18n="search.openWeb"></button>
-        </div>
-        <div id="offers"></div>
-      </div>
-    </section>
-
-    <section id="viewHistory" class="hidden">
-      <div class="search-row">
-        <button id="exportHistory" data-i18n="history.export"></button>
-        <button id="clearHistory" class="danger" data-i18n="history.clear"></button>
-      </div>
-      <table id="historyTable" class="compare">
-        <thead><tr>
-          <th data-i18n="history.date"></th><th data-i18n="history.item"></th><th data-i18n="compare.listings"></th>
-          <th data-i18n="compare.cheapest"></th><th data-i18n="history.median"></th>
-        </tr></thead>
-        <tbody></tbody>
-      </table>
-      <p id="historyEmpty" class="hint hidden" data-i18n="history.empty"></p>
-    </section>
-  </main>
+    <div id="status" class="toast hidden"></div>
+  </div>
 
   <footer id="searchBar" class="search-bar hidden">
-    <button id="search" class="primary"><span data-i18n="search.button"></span> <kbd>Enter</kbd></button>
-    <button id="openWeb" class="link hidden" data-i18n="search.openWeb"></button>
-    <span id="budget" class="hint push"></span>
+    <button id="search" class="primary big" data-icon="search" data-icon-size="16"><span data-i18n="search.button"></span> <kbd>Enter</kbd></button>
+    <button id="openWeb" class="ghost hidden" data-icon="external" data-icon-size="14" data-i18n-title="search.openWeb"><span data-i18n="search.openWebShort"></span></button>
+    <div id="budget" class="budget push" data-i18n-title="budget.title"></div>
   </footer>
+
   <script src="errors.js"></script>
   <!-- Módulos compartidos con las pruebas de Node (quedan en window.POE / window.I18N) -->
   <script src="../i18n.js"></script>
@@ -167,8 +217,11 @@
   <script src="../trade.js"></script>
   <script src="../prices.js"></script>
   <script src="../history.js"></script>
-  <!-- Lógica de la app (habla con la parte en Rust) e interfaz -->
+  <script src="../tiers-data.js"></script>
+  <script src="../tiers.js"></script>
+  <!-- Lógica de la app (habla con la parte en Rust), iconos e interfaz -->
   <script src="backend.js"></script>
+  <script src="icons.js"></script>
   <script src="app.js"></script>
   <script src="smoke.js"></script>
 </body>

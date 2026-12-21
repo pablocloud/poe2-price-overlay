@@ -1,0 +1,96 @@
+// Datos de ejemplo para la vista previa (npm run preview) y las capturas del README.
+// ?view=empty|item|compare|stack  &lang=en|es  &settings=1
+(function () {
+  const q = new URLSearchParams(location.search);
+  const view = q.get('view') || 'item';
+  const L = q.get('lang') === 'en' ? 'en' : 'es';
+  const T = (es, en) => (L === 'en' ? en : es);
+  const names = { exalted: T('Orbe exaltado', 'Exalted Orb'), divine: T('Orbe divino', 'Divine Orb'), chaos: T('Orbe de caos', 'Chaos Orb') };
+  // Anillo copiado con Ctrl+C normal: tiers, prefijo/sufijo y rangos los calcula la app (src/tiers.js).
+  const mods = window.POE.tiers.assignTiers([
+    ['implicit', 'implicit.stat_3372524247', T('+25% a la resistencia al fuego', '+25% to Fire Resistance'), '+25% to Fire Resistance'],
+    ['explicit', 'explicit.stat_3299347043', T('+112 a la vida máxima', '+112 to maximum Life'), '+112 to maximum Life'],
+    ['explicit', 'explicit.stat_3917489142', T('16% más de rareza de los objetos encontrados', '16% increased Rarity of Items found'), '16% increased Rarity of Items found'],
+    ['explicit', 'explicit.stat_3372524247', T('+42% a la resistencia al fuego', '+42% to Fire Resistance'), '+42% to Fire Resistance'],
+    ['explicit', 'explicit.stat_4220027924', T('+36% a la resistencia al frío', '+36% to Cold Resistance'), '+36% to Cold Resistance'],
+    ['explicit', 'explicit.stat_3261801346', T('+22 a la destreza', '+22 to Dexterity'), '+22 to Dexterity'],
+  ].map(([type, id, label, en]) => ({ type, stat: { id }, text: en, label })), 'accessory.ring').map((m, i) => {
+    const value = Number(m.text.match(/\d+/)[0]);
+    return {
+      key: `m${i}`, text: m.label, type: m.type, affix: m.affix || null, tier: m.tier || null, modName: '', value,
+      tierMin: m.tierMin ?? null, statId: m.stat.id, tierCount: m.tierCount || null, tierRange: m.tierRange || null,
+      tierCalculated: Boolean(m.tierCalculated), tierAmbiguous: Boolean(m.tierAmbiguous), tierMerged: Boolean(m.tierMerged),
+      tierOptions: m.tierOptions || null, modLevel: m.modLevel || null, hybrid: Boolean(m.hybrid),
+      mins: { pct: Math.floor(value * 0.9), tier: m.tierMin ?? Math.floor(value * 0.9), exact: value },
+    };
+  });
+  const pseudo = [
+    { key: 'p0', statId: 'pseudo.res', text: T('+103% de resistencia elemental total', '+103% total Elemental Resistance'), value: 103, mins: { pct: 92, tier: 92, exact: 103 } },
+  ];
+  const item = {
+    kind: 'item', id: 'x', lang: L, gameLang: 'en', currencyNames: names, baseCurrency: 'exalted', minMode: 'pct', autoSearch: true,
+    item: { itemClass: 'Rings', categoryLabel: T('Anillo', 'Ring'), rarity: 'rare', name: 'Viper Spiral', typeLine: 'Ruby Ring', baseType: 'Ruby Ring', category: 'accessory.ring', itemLevel: 81, quality: 0, sockets: 0 },
+    mods, pseudo,
+  };
+  const people = ['Kaelthar', 'MirrorTier', 'AshenVault', 'Ruby_Merchant', 'Lysande', 'Oskarr', 'TwilightTrader', 'Vexmora', 'Goldenhand', 'Senna_Q'];
+  const prices = [[38, 'exalted'], [42, 'exalted'], [45, 'exalted'], [1, 'divine'], [50, 'exalted'], [55, 'exalted'], [58, 'exalted'], [60, 'exalted'], [2, 'divine'], [75, 'exalted']];
+  const listing = (i, k) => {
+    const [amount, currency] = prices[i];
+    const base = currency === 'divine' ? amount * 46 : amount;
+    const f = 1 - (6 - k) * 0.08;
+    const a = currency === 'divine' ? amount : Math.round(amount * f);
+    return {
+      id: `h${i}`, price: { amount: a, currency }, priceBase: currency === 'divine' ? base : a,
+      indexed: new Date(Date.now() - (i * 47 + 5) * 60e3).toISOString(), account: people[i], name: ['Doom Loop', 'Storm Knot', 'Grim Band', 'Rune Circle'][i % 4], typeLine: 'Ruby Ring', ilvl: 75 + (i % 7), corrupted: i === 6,
+      mods: [{ type: 'implicit', text: T('+27% a la resistencia al fuego', '+27% to Fire Resistance') }, { type: 'explicit', text: T('+128 a la vida máxima', '+128 to maximum Life'), tier: 'P1' }, { type: 'explicit', text: T('+39% a la resistencia al fuego', '+39% to Fire Resistance'), tier: 'S1' }, { type: 'explicit', text: T('+33% a la resistencia al frío', '+33% to Cold Resistance'), tier: 'S3' }, { type: 'explicit', text: T('21% más de rareza de los objetos encontrados', '21% increased Rarity of Items found'), tier: 'P2+S3' }],
+    };
+  };
+  const ago = (m) => new Date(Date.now() - m * 60e3).toISOString();
+  const HISTORY = [
+    { time: ago(2), name: 'Viper Spiral', base: 'Ruby Ring', category: T('Anillo', 'Ring'), rarity: 'rare', cat: 'accessory.ring', listings: 129, cheapest: 38, median: 50, currency: 'exalted' },
+    { time: ago(9), name: T('Orbe de alquimia', 'Orb of Alchemy'), base: '', category: T('Objetos monetarios apilables', 'Stackable Currency'), rarity: 'currency', cat: 'currency', listings: null, cheapest: 1.32, median: 1.32, currency: 'exalted', source: 'poe.ninja' },
+    { time: ago(26), name: 'Morior Invictus', base: 'Torment Jacket', category: T('Armadura de cuerpo', 'Body Armour'), rarity: 'unique', cat: 'armour.chest', listings: 14, cheapest: 3, median: 4.5, currency: 'divine' },
+    { time: ago(48), name: 'Gale Stride', base: 'Lattice Sandals', category: T('Botas', 'Boots'), rarity: 'rare', cat: 'armour.boots', listings: 342, cheapest: 12, median: 19, currency: 'exalted' },
+    { time: ago(95), name: 'Expert Shortbow', base: '', category: T('Arco', 'Bow'), rarity: 'magic', cat: 'weapon.bow', listings: 57, cheapest: 2, median: 4, currency: 'exalted' },
+    { time: ago(180), name: 'Ultimate Life Flask', base: '', category: T('Frasco de vida', 'Life Flask'), rarity: 'normal', cat: 'flask.life', listings: 1200, cheapest: 1, median: 1, currency: 'exalted' },
+  ];
+  let n = 0;
+  const handlers = [];
+  window.overlay = {
+    onItem: (cb) => handlers.push(cb), onLoading() {}, onError() {},
+    async search(spec) {
+      await new Promise((r) => setTimeout(r, 250)); n++;
+      const k = spec.stats.length;
+      const listings = Array.from({ length: 10 }, (_, i) => listing(i, k));
+      const med = Math.round(listings[4].priceBase);
+      return { queryId: 'q', total: 18 + (6 - k) * 37, hashes: Array.from({ length: 40 }, (_, i) => `h${i}`), listings, fromCache: false, budget: 5 - n,
+        summary: { cheapest: { value: listings[0].priceBase, currency: 'exalted' }, median: { value: med, currency: 'exalted' } }, url: '#' };
+    },
+    async listings() { return { listings: [], url: '#' }; },
+    async exchange() {
+      return { total: 6, url: '#', offers: [[0.08, 'chaos', 1.21, 812], [0.09, 'chaos', 1.36, 300], [1.25, 'exalted', 1.25, 120], [0.1, 'chaos', 1.51, 2400]].map(([per, currency, perBase, stock], i) => ({ per, currency, perBase, stock, account: people[i], indexed: new Date(Date.now() - i * 900e3).toISOString() })) };
+    },
+    async getHistory() { return HISTORY; }, async clearHistory() { return []; }, async exportHistory() { return null; },
+    async getConfig() { return { version: '0.4.0', lang: L, league: 'Standard', leagues: ['Standard', 'Hardcore'], baseCurrency: 'exalted', position: 'cursor', autoSearch: true, focusOnShow: false, restoreClipboard: true, contact: '', hotkey: 'Alt+Shift+P', langs: [{ id: 'en', label: 'English' }, { id: 'es', label: 'Español' }], currencies: Object.entries(names).map(([id, label]) => ({ id, label })), budget: 5 }; },
+    async setConfig(p) { return p; }, hide() {}, pin() {}, quit() {}, openUrl() {},
+  };
+  const stack = { kind: 'stack', id: 's', lang: L, gameLang: 'en', currencyNames: names, baseCurrency: 'exalted',
+    item: { staticId: 'alch', name: T('Orbe de alquimia', 'Orb of Alchemy'), categoryLabel: T('Objetos monetarios apilables', 'Stackable Currency'), stackSize: 20 }, ninja: { unit: { exalted: 1.32, divine: 0.029, chaos: 0.087 }, total: 26.4 } };
+  window.__mockItem = () => handlers.forEach((h) => h(item));
+  window.__mockStack = () => handlers.forEach((h) => h(stack));
+  setTimeout(async () => {
+    if (q.get('settings')) document.getElementById('settingsBtn').click();
+    if (view === 'empty') return;
+    if (view === 'history') { document.getElementById('tabHistory').click(); return; }
+    if (view === 'stack') { window.__mockStack(); setTimeout(() => document.getElementById('exchangeBtn').click(), 50); return; }
+    window.__mockItem();
+    if (view === 'compare') {
+      await new Promise((r) => setTimeout(r, 400));
+      const rows = [...document.querySelectorAll('.mod')];
+      rows.find((r) => /rareza|Rarity/.test(r.textContent)).querySelector('input[type=checkbox]').click();
+      document.getElementById('search').click();
+      await new Promise((r) => setTimeout(r, 400));
+      document.querySelectorAll('.listing')[1].click();
+    }
+  }, 300);
+}());

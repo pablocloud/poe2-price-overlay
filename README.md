@@ -1,123 +1,160 @@
-# POE2 Price Overlay
+<p align="center">
+  <img src="docs/banner.png" alt="POE2 Price Overlay — price check Path of Exile 2 items with Ctrl+C" width="100%">
+</p>
 
-Ventana superpuesta para Path of Exile 2 (macOS, Windows y Linux). Pasas el ratón por un objeto, pulsas **Ctrl+C** (Cmd+C en Mac) y aparece una ventana con el precio.
+<p align="center">
+  <a href="../../releases/latest"><img alt="Download" src="https://img.shields.io/badge/download-latest%20release-e5b357?style=for-the-badge&labelColor=1a1612"></a>
+  <img alt="macOS · Windows · Linux" src="https://img.shields.io/badge/macOS%20·%20Windows%20·%20Linux-1a1612?style=for-the-badge">
+  <img alt="MIT license" src="https://img.shields.io/badge/license-MIT-1a1612?style=for-the-badge">
+</p>
 
-## Qué hace
+<p align="center"><b>English</b> · <a href="README.es.md">Español</a></p>
 
-**Equipo (anillos, armas, armaduras…)**
-- Lista los modificadores del objeto, cada uno con su casilla y sus valores mínimo y máximo editables. Con **Ctrl+Alt+C** separa prefijos y sufijos y muestra su tier.
-- Busca en la web oficial de trade con los modificadores marcados y enseña los anuncios.
-- Mínimo por defecto a elegir: valor −10 %, suelo del tier (con Ctrl+Alt+C) o valor exacto.
-- Ofrece totales para filtrar: resistencias (elementales, de caos y totales), atributos, vida, y prefijos o sufijos libres.
-- Filtros de base exacta, iLvl, calidad, engarces, corrompido y vendedores online.
-- **Comparación**: cada búsqueda queda guardada con los afijos que usó (en verde los añadidos y tachados los quitados respecto a la anterior), el número de anuncios, el más barato y la mediana. Pulsa una fila para recuperar esa selección.
+A small, fast price checker for **Path of Exile 2**. Hover an item in the game, press **Ctrl+C**, and a window shows up next to your cursor with the cheapest and median price on the official trade site. Untick an affix to see how much it is really worth.
 
-**Objetos apilables (divisas, runas, esencias, núcleos de alma…)**
-- Precio de poe.ninja por unidad y de la pila entera.
-- Botón para ver las ofertas del mercado de cambio de GGG.
+- 🪶 **Tiny**: a 4 MB installer, built with [Tauri](https://tauri.app). It uses the system web view and does not bundle a whole browser.
+- 🧭 **Stays out of your way**: always on top, it does not steal focus from the game, and your clipboard is restored after reading the item.
+- 🌍 **English and Spanish**: the whole UI, the affixes and the listings. The game language is detected automatically.
 
-**Precios en una sola divisa**
-- Los precios en otras divisas se convierten a la divisa elegida (exaltados, divinos o caos) con los tipos de cambio de poe.ninja. La mediana y el más barato también se dan en esa divisa.
+## Download
 
-**Historial**
-- Pestaña con cada objeto consultado: fecha, anuncios, precio más barato y mediana. Se exporta a CSV, que se abre bien en Excel.
+Get the latest version from the **[Releases page](../../releases/latest)**:
 
-## Uso
+| System | File |
+|---|---|
+| macOS, Apple Silicon (M1 and newer) | `…_aarch64.dmg` |
+| macOS, Intel | `…_x64.dmg` |
+| Windows 10 / 11 | `…_x64-setup.exe` (or `.msi`) |
+| Linux | `.AppImage`, `.deb` or `.rpm` |
 
-Hace falta [Node.js](https://nodejs.org) y [Rust](https://rustup.rs). En Linux, además, las dependencias de sistema de Tauri (WebKitGTK, etc.; ver [requisitos de Tauri](https://v2.tauri.app/start/prerequisites/)).
+<details>
+<summary><b>macOS says the app “can’t be opened” or “Apple could not verify it”</b></summary>
+
+The app is free and is not signed with a paid Apple developer certificate, so macOS asks you to confirm the first time:
+
+1. Drag **POE2 Price Overlay** into **Applications** and open it once. Close the warning.
+2. Go to **System Settings › Privacy & Security**, scroll down and click **Open Anyway**.
+
+If you prefer the Terminal, this removes the download flag:
+
+```bash
+xattr -dr com.apple.quarantine "/Applications/POE2 Price Overlay.app"
+```
+</details>
+
+<details>
+<summary><b>Windows shows “Windows protected your PC”</b></summary>
+
+Click **More info › Run anyway**. SmartScreen warns about any app without a paid code-signing certificate. Windows 10 and 11 already include WebView2. If it is missing, the installer downloads it.
+</details>
+
+<details>
+<summary><b>Linux</b></summary>
+
+AppImage: `chmod +x POE2*.AppImage` and run it. The always-on-top window works on X11. On Wayland it depends on your compositor, and it usually works through XWayland.
+</details>
+
+## How to use it
+
+1. Play in **windowed fullscreen** so the overlay can sit on top of the game.
+2. Hover an item and press **Ctrl+C**. The app works out each affix's tier and whether it is a prefix or a suffix. **Ctrl+Alt+C** makes the game give them exactly.
+3. The price appears right away. Untick or tick affixes, change the minimums and press **Search** (or Enter) to compare.
+
+| Shortcut | What it does |
+|---|---|
+| `Ctrl+C` in game | Price check the item under the cursor |
+| `Alt+Shift+P` | Show or hide the window |
+| `Enter` / `Esc` | Search / hide |
+
+## Features
+
+<table>
+<tr>
+<td width="50%"><img src="docs/screenshots/compare.png" alt="Comparing searches"></td>
+<td width="50%"><img src="docs/screenshots/currency.png" alt="Currency prices from poe.ninja"><br><br><img src="docs/screenshots/history.png" alt="History of checked items"></td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/screenshots/welcome.png" alt="Welcome screen"></td>
+<td width="50%"><img src="docs/screenshots/settings.png" alt="Settings"></td>
+</tr>
+</table>
+
+**The price, front and centre.** A big card shows the cheapest listing and the median of the 10 cheapest, a liquidity badge (how many listings there are) and a strip with how those 10 prices are spread out, so one lowball listing does not fool you.
+
+**Gear (rings, weapons, armour…)**
+- Every affix comes with a checkbox and an editable minimum. The default minimum can be the value −10 %, the tier floor or the exact value.
+- **Tiers for every affix**, even with a plain Ctrl+C: the app works them out from the values with the PoE2 mod tables, tells prefixes from suffixes and shows the tier range on hover. When a value fits more than one reading (a double affix such as evasion + life, or rarity as prefix or suffix) the tier shows a “?” and lists every option. Listings show GGG's own tier for each affix.
+- Pseudo totals you can filter on: elemental, chaos and total resistances, attributes, life, and empty prefixes or suffixes.
+- Filters for exact base, item level, quality, sockets, corrupted state and online sellers.
+- **Compare**: each search is kept with what changed (affixes added in green, removed in red), the number of listings, the cheapest and the median. Click a row to bring that selection back.
+
+**Currency and stackables (orbs, runes, essences, soul cores…)**
+- poe.ninja price per unit and for the whole stack.
+- One click shows live offers from GGG's currency exchange.
+
+**Everything in one currency.** Prices listed in other currencies are converted to exalted, divine or chaos orbs with poe.ninja rates.
+
+**History.** Every item you check is saved with its prices, and you can export it to CSV (it opens fine in Excel).
+
+### Settings
+
+| Setting | Default | What it does |
+|---|---|---|
+| Language | your system's | English or Spanish |
+| League | the current one | League to search in |
+| Show prices in | Exalted Orb | Currency used for every price |
+| Window position | Next to the cursor | Or “where I left it”. The size is always remembered |
+| Search as soon as an item is copied | On | Turn it off to search only when you press Search |
+| Take focus from the game | Off | The window appears without stealing focus and takes it when you click it |
+| Restore the clipboard | On | After reading the item, the clipboard gets back what it had before |
+
+## Is it allowed?
+
+Yes. It works like the price checkers GGG already tolerates:
+- It only reads the text the game itself puts in the clipboard when you press Ctrl+C. It does not read game memory, inject code or modify the client.
+- It never sends keystrokes or actions to the game.
+- It uses the public trade API and **respects GGG's rate limits**. It follows the server's real counters, shows how many searches you have left, warns you instead of searching when you are close to the limit, and serves identical searches from a 3-minute cache.
+- In ⚙ you can add a contact to the User-Agent, as GGG asks of third-party tools.
+
+## Build from source
+
+You need [Node.js](https://nodejs.org) 20+ and [Rust](https://rustup.rs). On Linux you also need [Tauri's system dependencies](https://v2.tauri.app/start/prerequisites/).
 
 ```bash
 npm install
-npm start      # compila y abre la app en modo desarrollo
+npm start          # run in development mode
+npm run build      # installer for the current system, in src-tauri/target/release/bundle/
+npm test           # unit tests (no network)
+npm run smoke      # end-to-end test with the real app and API (uses 2–3 searches)
+npm run preview    # UI with sample data in the browser, no Tauri or network needed
+npm run assets     # regenerate icons, installer background, screenshots and banner (macOS + Chrome)
+npm run tiers      # refresh the tier table (src/tiers-data.js) after a game patch
+npm run check-tiers # compare calculated tiers with GGG's on real listings (a few API requests)
 ```
 
-- `Alt+Shift+P` muestra u oculta la ventana. `Enter` busca, `Esc` la oculta y 📌 la fija para que no se oculte al volver al juego.
-- El juego tiene que estar en **pantalla completa en ventana** (windowed fullscreen) para que la superposición se vea encima.
+**Publishing a release:** push a tag such as `v0.4.0`. The [Release workflow](.github/workflows/release.yml) builds the installers for macOS (Apple Silicon and Intel), Windows and Linux and creates a draft release with all of them. Review it and click Publish.
 
-### Ajustes (⚙)
-
-| Ajuste | Por defecto | Qué hace |
-|---|---|---|
-| Idioma | el del sistema | Inglés o español. Todo se traduce, también modificadores y anuncios |
-| Liga | la actual | Liga en la que se busca |
-| Mostrar precios en | Exaltados | Divisa a la que se convierten los precios |
-| Posición de la ventana | Junto al cursor | O «donde la dejé la última vez». El tamaño se recuerda siempre |
-| Buscar nada más copiar | Sí | Si lo desactivas, solo se busca al pulsar Buscar |
-| Quitar el foco al juego | No | La ventana aparece sin quitar el foco al juego y lo toma cuando haces clic en ella |
-| Devolver el portapapeles | Sí | Tras leer el objeto, el portapapeles vuelve a tener lo que había antes. Así copiar el mismo objeto dos veces se detecta las dos veces. Desactívalo si quieres pegar el texto del objeto en otro sitio |
-
-## Límites de GGG
-
-GGG limita las búsquedas por IP: 5 cada 10 s, 15 por minuto y 30 cada 5 min. Si se superan, el bloqueo puede durar hasta 30 minutos.
-- La app sigue el recuento real del servidor, que incluye lo que hagas en la web de trade. Bajo el botón Buscar indica cuántas búsquedas te quedan.
-- Si te acercas al límite, avisa en lugar de buscar.
-- Una búsqueda idéntica en los últimos 3 minutos se sirve desde caché, sin gastar búsquedas.
-- Los anuncios ya descargados no se vuelven a pedir.
-
-## Cumplimiento de las normas de GGG
-
-- Solo lee el portapapeles que el propio juego rellena al pulsar Ctrl+C. No lee memoria, no inyecta código y no toca el cliente.
-- No envía pulsaciones ni acciones al juego.
-- En ⚙ puedes añadir un contacto al User-Agent, como pide GGG a las herramientas de terceros.
-
-## Idiomas
-
-- El idioma del juego se detecta solo por la cabecera del texto copiado. Puedes jugar en inglés y ver la app en español, o al revés.
-- Los modificadores se traducen con los textos oficiales de la API de trade de cada idioma. La búsqueda se lanza en la web del idioma del juego y los anuncios se piden en la del idioma de la app.
-- El nombre y la base del objeto copiado se muestran tal como los da el juego, porque las listas de bases no coinciden entre idiomas.
-- Para añadir un idioma: nueva entrada en `src/i18n.js` y su web de trade en `SITES` (`src/trade.js`). La prueba `test/i18n.test.js` avisa si falta algún texto.
-
-## Instaladores
-
-```bash
-npm run build
-```
-
-Genera el instalador del sistema en el que se ejecuta (Tauri no compila para otros sistemas desde un Mac): `.app` y `.dmg` en macOS, `.msi` y `.exe` en Windows, `.deb`, `.rpm` y AppImage en Linux. Salen en `src-tauri/target/release/bundle/`.
-
-La app usa el navegador web del propio sistema (WebKit en macOS y Linux, WebView2 en Windows) en vez de llevar uno dentro como Electron:
-
-| | Electron (v0.2) | Tauri (v0.3) |
-|---|---|---|
-| `.dmg` (macOS, Apple Silicon) | 110 MB | 3,2 MB |
-
-Instalada, la app de Tauri ocupa 6,6 MB.
-
-Hay que tener en cuenta:
-- **macOS**: la app no está firmada por un desarrollador de Apple. La primera vez hay que abrirla con clic derecho → Abrir. Para distribuirla sin ese aviso hace falta una cuenta de Apple Developer y configurar la firma y la notarización.
-- **Windows**: sin certificado de firma, SmartScreen mostrará un aviso la primera vez. Windows 10 y 11 ya traen WebView2; si faltara, el instalador lo descarga.
-- **Actualizaciones automáticas**: de momento no hay. Tauri las admite con su plugin `updater`, pero necesita una clave para firmar cada versión y un sitio donde publicarlas (por ejemplo, las releases de GitHub).
-
-## Pruebas
-
-```bash
-npm test        # pruebas unitarias (sin red)
-npm run smoke   # prueba de extremo a extremo con la app real
-```
-
-`npm run smoke` compila la app y la arranca en modo prueba, con una carpeta de datos aparte y sin tocar tu portapapeles. Dentro de la propia ventana procesa un anillo y un orbe y comprueba 13 cosas: búsqueda, traducción, afijos, caché, cambio de idioma, conversión de divisas, poe.ninja, mercado de cambio e historial. Necesita conexión y gasta 2 o 3 búsquedas del límite de GGG.
-
-## Estructura
-
-| Archivo | Qué hace |
+| Path | What it does |
 |---|---|
-| `src-tauri/src/lib.rs` | Parte nativa (Rust): ventana superpuesta, portapapeles, atajo, bandeja y posición |
-| `src-tauri/capabilities/` | Qué puede hacer la ventana: solo las webs de trade y poe.ninja y su carpeta de datos |
-| `src/renderer/backend.js` | Búsquedas, caché, precios, historial y ajustes |
-| `src/parser.js` | Convierte el texto copiado en un objeto (cabecera, propiedades, modificadores y rangos de tier) |
-| `src/stats.js` | Empareja cada línea con su ID de stat de trade y calcula totales y afijos libres |
-| `src/query.js` | Construye las consultas de búsqueda y del mercado de cambio |
-| `src/trade.js` | Cliente de la API de trade con limitador sincronizado con el servidor |
-| `src/prices.js` | Tipos de cambio de poe.ninja y conversión entre divisas |
-| `src/history.js` | Historial en disco y exportación CSV |
-| `src/i18n.js` | Textos de la app en cada idioma |
-| `src/renderer/app.js` | Interfaz |
-| `src/renderer/smoke.js`, `scripts/smoke.js` | Prueba de extremo a extremo |
+| `src-tauri/src/lib.rs` | Native side (Rust): overlay window, clipboard, shortcut, tray and positioning |
+| `src-tauri/capabilities/` | What the window may do: only the trade sites, poe.ninja and its own data folder |
+| `src/renderer/` | Interface (`app.js`), app logic (`backend.js`) and styles |
+| `src/parser.js` | Turns the copied text into an item (header, properties, affixes and tier ranges) |
+| `src/stats.js` | Matches each line with its trade stat ID and computes totals and free affixes |
+| `src/query.js`, `src/trade.js` | Search queries and the trade API client with its rate limiter |
+| `src/prices.js` | poe.ninja rates and currency conversion |
+| `src/tiers.js`, `src/tiers-data.js` | Tier of each affix worked out from its value (table built by `npm run tiers` from [repoe-fork](https://repoe-fork.github.io/poe2/)) |
+| `src/i18n.js` | All UI text in every language |
 
-## Limitaciones conocidas
+**Adding a language:** add an entry in `src/i18n.js` and its trade site in `SITES` (`src/trade.js`). `test/i18n.test.js` tells you if any text is missing.
 
-- La mediana se calcula sobre los 10 primeros anuncios (los más baratos).
-- poe.ninja no tiene precio de todo (por ejemplo, de las gemas de linaje). En ese caso se muestra el precio en la divisa original, sin conversión.
-- Con el cliente en español, algunos nombres de clase de objeto pueden no reconocerse. En ese caso se busca por la base exacta. Los textos de la cabecera en español (`Clase de objeto`, `Rareza`…) no se han probado todavía con el juego real.
-- En Linux con Wayland, la ventana siempre encima depende del compositor. Con XWayland suele funcionar.
-- Las líneas que no se encuentran en la API aparecen en gris y no se pueden marcar.
+## Known limitations
+
+- The median uses the 10 cheapest listings.
+- poe.ninja does not price everything (lineage gems, for example). Those prices stay in their original currency.
+- No automatic updates yet. Check the Releases page for new versions.
+- Spanish item headers (`Clase de objeto`, `Rareza`…) have not been tested with the real game client yet.
+
+## License
+
+[MIT](LICENSE). This product isn't affiliated with or endorsed by Grinding Gear Games in any way.

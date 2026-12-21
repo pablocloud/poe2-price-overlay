@@ -1,25 +1,30 @@
 'use strict';
-/* global overlay, I18N */
+/* global overlay, I18N, ICONS */
 
 const $ = (id) => document.getElementById(id);
 const GROUPS = ['implicit', 'prefix', 'suffix', 'explicit', 'desecrated', 'fractured', 'crafted', 'enchant', 'rune', 'pseudo'];
+const BUDGET_DOTS = 5; // la regla corta de GGG permite 5 búsquedas cada 10 s
+const REDUCED_MOTION = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 let lang = 'en';
 let hotkey = '';
 let currencyNames = {};
 let baseCurrency = 'exalted';
-let current = null;    // último payload de main (objeto o apilable)
-let state = null;      // equipo: selección de afijos
-let history = [];      // búsquedas hechas con este objeto
-let lastResult = null; // última búsqueda
+let current = null;     // último objeto recibido (equipo o apilable)
+let state = null;       // equipo: selección de afijos
+let history = [];       // búsquedas hechas con este objeto
+let lastResult = null;  // última búsqueda
 let shownListings = []; // anuncios en pantalla
-let exchange = null;   // apilable: ofertas del mercado
+let exchange = null;    // apilable: ofertas del mercado
 let searching = false;
-let status = null;     // {key, params, message, isError}
+let status = null;      // {key, params, message, isError, persist}
+let statusTimer = null;
 let tab = 'item';
 let showMax = localStorage.getItem('showMax') === '1';
+const shownValues = new Map(); // último valor de cada precio grande, para animar el cambio
 
 const tr = (key, params) => I18N.t(lang, key, params);
+const icon = (name, size, cls) => ICONS.icon(name, size, cls);
 
 function el(tag, attrs = {}, ...children) {
   const node = document.createElement(tag);
@@ -43,12 +48,67 @@ function groupOf(row) {
   return row.type;
 }
 
+// ---------- Números y precios ----------
+function fmtNum(value) {
+  if (value == null || !Number.isFinite(Number(value))) return '—';
+  const v = Number(value);
+  const digits = Math.abs(v) >= 100 ? 0 : Math.abs(v) >= 10 ? 1 : Math.abs(v) >= 1 ? 2 : 4;
+  return new Intl.NumberFormat(lang, { maximumFractionDigits: digits }).format(v);
+}
 const currencyName = (id) => currencyNames[id] || id;
-const money = (value, currency) => (value == null ? '—' : `${value} ${currencyName(currency)}`);
+const money = (value, currency) => (value == null ? '—' : `${fmtNum(value)} ${currencyName(currency)}`);
 
-function formatPrice(price) {
-  if (!price) return tr('listing.noPrice');
-  return money(price.amount, price.currency);
+// Moneda de color para las divisas base (dibujada con CSS, sin imágenes del juego).
+const COINS = ['exalted', 'divine', 'chaos'];
+const coin = (currency) => (COINS.includes(currency) ? el('i', { class: `coin ${currency}` }) : null);
+
+// Precio en línea: moneda, cantidad en negrita y divisa.
+function moneyNode(value, currency) {
+  if (value == null) return el('span', { class: 'money' }, '—');
+  return el('span', { class: 'money' }, coin(currency), el('b', {}, fmtNum(value)), ' ', el('span', { class: 'cur' }, currencyName(currency)));
+}
+
+// Precio grande con animación al cambiar (key identifica el hueco: mínimo, mediana...).
+function bigMoney(key, value, currency) {
+  const amount = el('span', { class: 'amount' }, '—');
+  if (value == null) { shownValues.delete(key); return [amount]; }
+  countUp(amount, key, Number(value));
+  return [amount, el('span', { class: 'cur' }, coin(currency), currencyName(currency))];
+}
+
+function countUp(node, key, to) {
+  const from = shownValues.get(key);
+  shownValues.set(key, to);
+  if (REDUCED_MOTION || from == null || from === to || !Number.isFinite(from)) { node.textContent = fmtNum(to); return; }
+  const start = performance.now();
+  const step = (now) => {
+    const t = Math.min(1, (now - start) / 450);
+    const eased = 1 - (1 - t) ** 3;
+    node.textContent = fmtNum(t < 1 ? from + (to - from) * eased : to);
+    if (t < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+
+// Resalta los números dentro del texto de un afijo.
+function highlight(text) {
+  return String(text).split(/([+-]?\d+(?:[.,]\d+)?%?)/).map((part, i) => (i % 2 ? el('b', { class: 'v' }, part) : part));
+}
+
+// Vuelve a lanzar una animación CSS sobre un elemento.
+function replay(node, cls) {
+  node.classList.remove(cls);
+  void node.offsetWidth;
+  node.classList.add(cls);
+}
+
+function timeAgo(iso) {
+  const mins = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
+  if (mins < 1) return tr('time.now');
+  if (mins < 60) return tr('time.min', { n: mins });
+  const hours = Math.round(mins / 60);
+  if (hours < 48) return tr('time.h', { n: hours });
+  return tr('time.d', { n: Math.round(hours / 24) });
 }
 
 // ---------- Idioma ----------
@@ -58,16 +118,24 @@ function applyStaticTexts() {
   document.querySelectorAll('[data-i18n-title]').forEach((n) => { n.title = tr(n.dataset.i18nTitle); });
   document.querySelectorAll('[data-i18n-placeholder]').forEach((n) => { n.placeholder = tr(n.dataset.i18nPlaceholder); });
   $('hotkeyHint').textContent = tr('settings.hotkey', { hotkey });
+  $('emptyHotkey').replaceChildren(...(hotkey ? hotkey.split('+') : []).flatMap((k, i) => (i ? [' + ', el('kbd', {}, k)] : [el('kbd', {}, k)])));
 }
 
+// ---------- Avisos flotantes ----------
 function renderStatus() {
   const s = $('status');
   const text = status ? (status.key ? tr(status.key, status.params) : status.message) : '';
-  s.textContent = text || '';
+  s.replaceChildren(...(text ? [icon(status.isError ? 'alert' : 'info', 16), el('span', {}, text)] : []));
   s.classList.toggle('hidden', !text);
   s.classList.toggle('error', Boolean(status && status.isError));
+  if (text) replay(s, 'pop');
 }
-function setStatus(next) { status = next; renderStatus(); }
+function setStatus(next) {
+  status = next;
+  clearTimeout(statusTimer);
+  if (next && !next.isError && !next.persist) statusTimer = setTimeout(() => setStatus(null), 4500);
+  renderStatus();
+}
 
 function renderAll() {
   applyStaticTexts();
@@ -77,6 +145,7 @@ function renderAll() {
   if (state) {
     renderItemHead();
     renderFiltersSummary();
+    renderMinMode();
     renderPrice();
     renderMods();
     renderCompare();
@@ -98,6 +167,12 @@ function showTab(name) {
   if (name === 'history') loadHistory();
 }
 
+async function updateHistoryCount() {
+  const n = (await overlay.getHistory()).length;
+  $('historyCount').textContent = n > 99 ? '99+' : n;
+  $('historyCount').classList.toggle('hidden', !n);
+}
+
 // ---------- Objeto ----------
 function loadItem(data) {
   currencyNames = data.currencyNames || {};
@@ -107,13 +182,14 @@ function loadItem(data) {
   current = data;
   if (tab !== 'item') showTab('item');
   $('empty').classList.add('hidden');
+  if (!sameItem) updateHistoryCount();
 
   if (data.kind === 'stack') {
     state = null;
-    if (!sameItem) exchange = null;
+    if (!sameItem) { exchange = null; setStatus(null); shownValues.clear(); }
     $('itemView').classList.add('hidden');
     $('stackView').classList.remove('hidden');
-    if (!sameItem) setStatus(null);
+    if (!sameItem) replay($('stackView'), 'appear');
     renderAll();
     if (sameItem && exchange) loadExchange();
     return;
@@ -121,6 +197,7 @@ function loadItem(data) {
 
   $('stackView').classList.add('hidden');
   $('itemView').classList.remove('hidden');
+  if (!sameItem) replay($('itemView'), 'appear');
 
   // Mismo objeto en otro idioma o divisa: se conservan selección, comparación y resultados.
   if (sameItem && state) {
@@ -137,6 +214,7 @@ function loadItem(data) {
   const minMode = data.minMode || 'pct';
   state = {
     item,
+    minMode,
     advanced: data.mods.some((m) => m.affix),
     rows: [
       ...data.mods.map((m) => ({
@@ -151,6 +229,7 @@ function loadItem(data) {
   history = [];
   lastResult = null;
   shownListings = [];
+  shownValues.clear();
 
   $('useBase').checked = isUnique || !item.category;
   $('useBase').disabled = isUnique || !item.baseType || !item.category;
@@ -164,67 +243,128 @@ function loadItem(data) {
   $('minMode').value = minMode;
   $('more').classList.add('hidden');
   $('openWeb').classList.add('hidden');
-  $('budget').textContent = '';
   $('filters').open = false;
   setStatus(null);
   renderAll();
   if (data.autoSearch) search();
 }
 
+function chip(text, cls = '') {
+  return el('span', { class: `chip ${cls}`.trim() }, text);
+}
+
 function renderItemHead() {
   const { item } = state;
-  const rarity = `rarity-${item.rarity || 'normal'}`;
-  $('itemName').className = `item-name ${rarity}`;
-  $('itemBase').className = `item-base ${rarity}`;
+  const rarity = item.rarity || 'normal';
+  const card = $('itemGlyph').closest('.item-card');
+  card.dataset.rarity = rarity;
+  $('itemGlyph').replaceChildren(icon(ICONS.glyphFor(item.category), 24));
+  $('itemName').className = `item-name rarity-${rarity}`;
   // Nombre y base son nombres propios: se muestran como los copia el juego.
   $('itemName').textContent = item.name || item.typeLine || '';
-  $('itemBase').textContent = item.name ? item.baseType || item.typeLine : (item.baseType && item.baseType !== item.typeLine ? item.baseType : '');
-  $('itemMeta').textContent = [
-    item.categoryLabel, item.itemLevel ? `iLvl ${item.itemLevel}` : null,
-    item.corrupted ? tr('item.corrupted') : null, item.unidentified ? tr('item.unidentified') : null,
-  ].filter(Boolean).join(' · ');
+  $('itemRarity').textContent = tr(`rarity.${rarity}`);
+  const base = item.name ? item.baseType || item.typeLine : (item.baseType && item.baseType !== item.typeLine ? item.baseType : '');
+  $('itemBase').textContent = base;
+  $('itemBase').classList.toggle('hidden', !base);
+  $('itemMeta').replaceChildren(...[
+    item.categoryLabel ? chip(item.categoryLabel) : null,
+    item.itemLevel ? chip(`iLvl ${item.itemLevel}`) : null,
+    item.quality ? chip(`Q ${item.quality}%`) : null,
+    item.sockets ? chip(`${tr('opt.sockets').replace(/\s*≥\s*$/, '')} ${item.sockets}`) : null,
+    item.corrupted ? chip(tr('item.corrupted'), 'bad') : null,
+    item.unidentified ? chip(tr('item.unidentified'), 'warn') : null,
+  ].filter(Boolean));
   $('useBaseLabel').textContent = item.baseType ? tr('opt.useBaseWith', { base: item.baseType }) : tr('opt.useBase');
   document.querySelectorAll('[data-select="prefix"],[data-select="suffix"]').forEach((b) => {
     b.disabled = !state.advanced;
     b.title = state.advanced ? '' : tr('quick.needAdvanced');
   });
-  const tierOption = $('minMode').querySelector('option[value="tier"]');
-  tierOption.disabled = !state.rows.some((r) => r.tierMin != null);
-  $('minMode').title = tierOption.disabled ? tr('min.tierHint') : '';
+}
+
+function renderMinMode() {
+  const hasTier = state.rows.some((r) => r.tierMin != null);
+  document.querySelectorAll('#minModeSeg [data-min]').forEach((b) => {
+    b.classList.toggle('active', b.dataset.min === state.minMode);
+    if (b.dataset.min === 'tier') {
+      b.disabled = !hasTier;
+      b.title = hasTier ? '' : tr('min.tierHint');
+    }
+  });
+}
+
+function tierClass(tier) {
+  if (!tier) return '';
+  return tier <= 1 ? 't1' : tier === 2 ? 't2' : tier === 3 ? 't3' : 'tn';
+}
+
+// Explicación del tier: del juego (Ctrl+Alt+C), calculado, con varias lecturas o sumado.
+function tierTitle(row) {
+  const reading = (o) => `T${o.tier}${o.hybrid ? ` ${tr('tier.hybridShort')}` : ''} (${o.tierRange})`;
+  if (!row.tierCalculated) return [row.modName, tr('tier.game', { tier: row.tier })].filter(Boolean).join(' · ');
+  if (row.tierMerged) return tr('tier.merged', { tier: row.tier, range: row.tierRange });
+  if (row.tierAmbiguous) return tr('tier.options', { list: row.tierOptions.map(reading).join(tr('tier.or')) });
+  return [
+    tr('tier.calc', { tier: row.tier, count: row.tierCount, range: row.tierRange, level: row.modLevel }),
+    row.hybrid ? tr('tier.hybrid') : null,
+  ].filter(Boolean).join(' · ');
+}
+
+function tierChip(row) {
+  if (!row.tier) return null;
+  const mark = row.tierMerged ? '+' : row.tierAmbiguous ? '?' : '';
+  return el('span', {
+    class: `tier ${tierClass(row.tier)} ${row.tierAmbiguous ? 'maybe' : ''}`,
+    title: tierTitle(row),
+  }, `T${row.tier}${mark}`);
+}
+
+// Tier de un afijo de un anuncio ("P2", "S1", o "P7+S2" si la línea suma dos).
+function listingTierChip(tier) {
+  const parts = String(tier).split('+');
+  const n = Number(parts[0].replace(/\D/g, ''));
+  return el('span', { class: `tier ${parts.length > 1 ? 'tn' : tierClass(n)}` }, tier);
 }
 
 function renderMods() {
   const box = $('mods');
   box.classList.toggle('with-max', showMax);
-  box.replaceChildren(el('div', { class: 'mods-head' },
-    el('span'), el('span'), el('span', {}, tr('mods.min')), showMax ? el('span', {}, tr('mods.max')) : null));
+  const matched = state.rows.filter((r) => r.statId);
+  $('modsCount').textContent = matched.length ? `${matched.filter((r) => r.enabled).length}/${matched.length}` : '';
+  box.replaceChildren();
   for (const group of GROUPS) {
     const rows = state.rows.filter((r) => groupOf(r) === group);
     if (!rows.length) continue;
-    box.append(el('div', { class: `group-title ${group}` }, tr(`group.${group}`)));
+    // Explícitos sin tipo cuando los demás sí lo tienen: el valor encaja como prefijo y como sufijo.
+    const title = group === 'explicit' && state.advanced ? tr('group.either') : tr(`group.${group}`);
+    box.append(el('div', { class: `group-title ${group}` }, el('i', { class: 'dot' }), title));
     for (const row of rows) {
-      const matched = Boolean(row.statId);
-      const toggle = () => { if (matched) { row.enabled = !row.enabled; renderMods(); } };
+      const ok = Boolean(row.statId);
+      const toggle = () => { if (ok) { row.enabled = !row.enabled; renderMods(); } };
       box.append(el('div', {
-        class: `mod ${group} ${row.enabled ? 'on' : 'off'} ${matched ? '' : 'unmatched'}`,
-        title: matched ? (row.modName ? `${row.modName}${row.tier ? ` T${row.tier}` : ''}` : '') : tr('mods.unmatched'),
+        class: `mod ${group} ${row.enabled ? 'on' : 'off'} ${ok ? '' : 'unmatched'}`,
+        title: ok ? (row.tier ? tierTitle(row) : row.modName || '') : tr('mods.unmatched'),
       },
       el('input', {
-        type: 'checkbox', checked: row.enabled, disabled: !matched,
+        type: 'checkbox', checked: row.enabled, disabled: !ok,
         onchange: (e) => { row.enabled = e.target.checked; renderMods(); },
       }),
-      el('span', { class: 'text', onclick: toggle }, row.text, row.tier ? el('span', { class: 'tier' }, `T${row.tier}`) : null),
-      el('input', {
-        type: 'number', class: 'num', value: row.min, disabled: !matched, step: 'any',
+      el('div', { class: 'text', onclick: toggle }, highlight(row.text), tierChip(row)),
+      el('label', { class: 'bound' }, el('span', {}, '≥'), el('input', {
+        type: 'number', class: 'num', value: row.min, disabled: !ok, step: 'any', placeholder: tr('mods.min'),
         oninput: (e) => { row.min = e.target.value; },
-      }),
-      showMax ? el('input', {
-        type: 'number', class: 'num', value: row.max, disabled: !matched, step: 'any',
+      })),
+      showMax ? el('label', { class: 'bound' }, el('span', {}, '≤'), el('input', {
+        type: 'number', class: 'num', value: row.max, disabled: !ok, step: 'any', placeholder: tr('mods.max'),
         oninput: (e) => { row.max = e.target.value; },
-      }) : null));
+      })) : null));
     }
   }
   if (!state.rows.length) box.append(el('p', { class: 'hint' }, tr('mods.none')));
+  const calc = state.rows.filter((r) => r.tierCalculated);
+  if (calc.length) {
+    box.append(el('p', { class: 'hint tiers-hint' }, icon('info', 13),
+      el('span', {}, [tr('tiers.calc'), calc.some((r) => r.tierAmbiguous) ? tr('tiers.maybe') : null].filter(Boolean).join(' '))));
+  }
 }
 
 // Resumen de los filtros activos, visible con el panel plegado.
@@ -239,16 +379,29 @@ function renderFiltersSummary() {
   $('filtersSummary').textContent = `· ${parts.length ? parts.join(' · ') : tr('filters.none')}`;
 }
 
-// Tarjeta de precio: más barato y mediana de la última búsqueda.
+// ---------- Tarjeta de precio ----------
+function liquidity(total) {
+  if (!total) return null;
+  if (total >= 40) return 'high';
+  if (total >= 10) return 'mid';
+  return 'low';
+}
+
 function renderPrice() {
   const card = $('priceCard');
   const last = history[history.length - 1];
   const prev = history[history.length - 2];
-  const fmt = (p) => (p ? money(p.value, p.currency) : '—');
   card.classList.toggle('idle', !last);
   card.classList.toggle('busy', searching);
-  $('priceMin').textContent = last ? fmt(last.cheapest) : '—';
-  $('priceMed').textContent = last ? fmt(last.median) : '—';
+  const big = (key, p) => (p ? bigMoney(key, p.value, p.currency) : bigMoney(key, null));
+  $('priceMin').replaceChildren(...big('min', last && last.cheapest));
+  $('priceMed').replaceChildren(...big('med', last && last.median));
+
+  const liq = last && !searching ? liquidity(last.total) : null;
+  $('liquidity').className = `liq ${liq || ''}`;
+  $('liquidity').classList.toggle('hidden', !liq);
+  $('liquidity').replaceChildren(...(liq ? [el('i'), tr(`liq.${liq}`)] : []));
+
   const info = [];
   if (searching) info.push(tr('price.searching'));
   else if (!last) info.push(tr('price.idle'));
@@ -260,10 +413,35 @@ function renderPrice() {
   const change = !searching && last && prev && last.median && prev.median && last.median.currency === prev.median.currency
     ? last.median.value - prev.median.value : null;
   $('priceInfo').replaceChildren(...[
-    info.join(' · '),
-    change ? el('div', { class: change > 0 ? 'up' : 'down' },
-      tr('price.change', { delta: `${change > 0 ? '▲ +' : '▼ '}${Math.round(change * 100) / 100} ${currencyName(last.median.currency)}` })) : null,
+    el('div', {}, info.join(' · ')),
+    change ? el('div', { class: `delta ${change > 0 ? 'up' : 'down'}` },
+      tr('price.change', { delta: `${change > 0 ? '▲ +' : '▼ −'}${fmtNum(Math.abs(change))} ${currencyName(last.median.currency)}` })) : null,
   ].filter(Boolean));
+  renderChart(last);
+}
+
+// Reparto de precios de los anuncios mostrados: un punto por anuncio, con la mediana marcada.
+function renderChart(last) {
+  const box = $('priceChart');
+  const values = shownListings.slice(0, 10).map((l) => l.priceBase).filter((v) => v != null);
+  if (searching || !last || values.length < 3) { box.classList.add('hidden'); box.replaceChildren(); return; }
+  const min = Math.min(...values);
+  const max = Math.max(...values);
+  const pos = (v) => (max === min ? 50 : ((v - min) / (max - min)) * 100);
+  const track = el('div', { class: 'track' });
+  values.forEach((v, i) => {
+    const dot = el('i', { class: `pt ${i === 0 ? 'first' : ''}`, title: money(v, baseCurrency) });
+    dot.style.left = `${pos(v)}%`;
+    track.append(dot);
+  });
+  if (last.median && last.median.currency === baseCurrency) {
+    const med = el('i', { class: 'med' });
+    med.style.left = `${pos(last.median.value)}%`;
+    track.append(med);
+  }
+  box.replaceChildren(track, el('div', { class: 'scale' },
+    el('span', {}, coin(baseCurrency), fmtNum(min)), el('span', { class: 'mid' }, tr('chart.label')), el('span', {}, fmtNum(max))));
+  box.classList.remove('hidden');
 }
 
 function quickSelect(mode) {
@@ -277,7 +455,9 @@ function quickSelect(mode) {
 }
 
 function applyMinMode(mode) {
+  state.minMode = mode;
   for (const row of state.rows) row.min = row.mins[mode] ?? '';
+  renderMinMode();
   renderMods();
   overlay.setConfig({ minMode: mode });
 }
@@ -311,11 +491,19 @@ function restore(snap) {
   for (const [id, v] of Object.entries(snap.opts)) {
     if ($(id).type === 'checkbox') $(id).checked = v; else $(id).value = v;
   }
+  renderFiltersSummary();
   renderMods();
 }
 
+// Búsquedas disponibles: puntos + número.
 function showBudget(n) {
-  $('budget').textContent = n == null ? '' : tr('status.budget', { n });
+  const box = $('budget');
+  if (n == null) { box.replaceChildren(); box.classList.add('hidden'); return; }
+  const dots = el('span', { class: 'dots' });
+  for (let i = 0; i < BUDGET_DOTS; i++) dots.append(el('i', { class: i < n ? 'on' : '' }));
+  box.replaceChildren(dots, el('span', {}, tr('budget.short', { n })));
+  box.classList.remove('hidden');
+  box.classList.toggle('low', n <= 1);
 }
 
 async function search() {
@@ -324,6 +512,7 @@ async function search() {
   $('search').disabled = true;
   setStatus(null);
   renderPrice();
+  renderResults();
   const snap = snapshot();
   try {
     const result = await overlay.search(currentSpec());
@@ -331,15 +520,16 @@ async function search() {
     shownListings = result.listings;
     const used = state.rows.filter((r) => r.enabled && r.statId).map((r) => ({ key: r.key, min: r.min, max: r.max }));
     history.push({ snap, used, total: result.total, fromCache: result.fromCache, ...result.summary });
+    replay($('priceCard'), 'flash');
     showBudget(result.budget);
     renderCompare();
-    renderResults();
   } catch (err) {
     setStatus({ message: errorText(err), isError: true });
   } finally {
     searching = false;
     $('search').disabled = false;
     renderPrice();
+    renderResults();
   }
 }
 
@@ -368,38 +558,61 @@ function renderCompare() {
       title: tr('compare.hint'),
       onclick: () => restore(h.snap),
     },
-    el('td', {}, i + 1), el('td', {}, parts), el('td', { class: 'num' }, h.total >= 10000 ? '10000+' : h.total),
+    el('td', {}, el('span', { class: 'rank' }, i + 1)), el('td', {}, parts), el('td', { class: 'num' }, h.total >= 10000 ? '10000+' : h.total),
     el('td', { class: 'num' }, fmt(h.cheapest)), el('td', { class: 'num strong' }, fmt(h.median))));
   });
 }
 
-function timeAgo(iso) {
-  const mins = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
-  if (mins < 60) return tr('time.min', { n: mins });
-  const hours = Math.round(mins / 60);
-  if (hours < 48) return tr('time.h', { n: hours });
-  return tr('time.d', { n: Math.round(hours / 24) });
+// Fila de anuncio u oferta: posición, precio, datos y barra de precio relativo.
+function listingRow({ rank, price, approx, meta, ratio, details }) {
+  const bar = el('div', { class: 'bar' }, el('i'));
+  bar.firstChild.style.width = `${Math.max(4, Math.round(ratio * 100))}%`;
+  const node = el('div', { class: `listing ${details ? 'expandable' : ''}`, onclick: details ? () => node.classList.toggle('open') : null },
+    el('div', { class: 'top' },
+      el('span', { class: 'rank' }, rank),
+      el('span', { class: 'price' }, price, approx),
+      el('span', { class: 'meta' }, meta),
+      details ? icon('chevron', 14, 'chev') : null),
+    bar,
+    details ? el('div', { class: 'details' }, details) : null);
+  node.style.animationDelay = `${Math.min(rank, 10) * 25}ms`;
+  return node;
+}
+
+const approxNode = (value, currency) => (value != null && currency !== baseCurrency
+  ? el('span', { class: 'approx' }, tr('listing.approx', { value: fmtNum(value), currency: currencyName(baseCurrency) }))
+  : null);
+
+function avatar(name) {
+  const hue = [...String(name || '?')].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7);
+  const a = el('span', { class: 'avatar' }, String(name || '?').charAt(0).toUpperCase());
+  a.style.background = `hsl(${hue} 35% 32%)`;
+  return a;
 }
 
 function renderResults() {
   const box = $('results');
-  box.replaceChildren();
-  for (const l of shownListings) {
-    const approx = l.price && l.priceBase != null && l.price.currency !== baseCurrency
-      ? el('span', { class: 'approx' }, tr('listing.approx', { value: l.priceBase, currency: currencyName(baseCurrency) }))
-      : null;
-    const node = el('div', { class: 'listing', onclick: () => node.classList.toggle('open') },
-      el('div', { class: 'top' },
-        el('span', { class: 'price' }, formatPrice(l.price), approx),
-        el('span', { class: 'meta' }, [
-          l.ilvl ? `iLvl ${l.ilvl}` : null, l.corrupted ? tr('item.corrupted') : null, timeAgo(l.indexed),
-        ].filter(Boolean).join(' · '))),
-      el('div', { class: 'details' },
-        el('div', { class: 'meta' }, [l.name ? `${l.name} — ${l.typeLine}` : l.typeLine, l.account].filter(Boolean).join(' · ')),
-        el('ul', {}, l.mods.map((m) => el('li', { class: m.type }, m.text + (m.tier ? ` (${m.tier})` : ''))))));
-    box.append(node);
+  box.classList.toggle('stale', searching && shownListings.length > 0);
+  if (searching && !shownListings.length) {
+    box.replaceChildren(...Array.from({ length: 4 }, () => el('div', { class: 'listing skeleton' }, el('i'), el('i'))));
+    $('resultsTitle').classList.remove('hidden');
+    $('resultsCount').textContent = '';
+    return;
   }
+  const max = Math.max(1, ...shownListings.map((l) => l.priceBase || 0));
+  box.replaceChildren(...shownListings.map((l, i) => listingRow({
+    rank: i + 1,
+    price: l.price ? moneyNode(l.price.amount, l.price.currency) : tr('listing.noPrice'),
+    approx: l.price ? approxNode(l.priceBase, l.price.currency) : null,
+    meta: [l.ilvl ? `iLvl ${l.ilvl}` : null, l.corrupted ? tr('item.corrupted') : null, timeAgo(l.indexed)].filter(Boolean).join(' · '),
+    ratio: l.priceBase ? l.priceBase / max : 0,
+    details: [
+      el('div', { class: 'seller' }, avatar(l.account), el('span', {}, [l.name ? `${l.name} — ${l.typeLine}` : l.typeLine, l.account].filter(Boolean).join(' · '))),
+      el('ul', {}, l.mods.map((m) => el('li', { class: m.type }, highlight(m.text), m.tier ? listingTierChip(m.tier) : null))),
+    ],
+  })));
   $('resultsTitle').classList.toggle('hidden', !shownListings.length);
+  $('resultsCount').textContent = lastResult ? `${shownListings.length} / ${lastResult.total >= 10000 ? '10000+' : lastResult.total}` : '';
   $('openWeb').classList.toggle('hidden', !lastResult);
   $('more').classList.toggle('hidden', !lastResult || shownListings.length >= lastResult.hashes.length);
 }
@@ -419,7 +632,7 @@ async function more() {
   }
 }
 
-// Vuelve a pedir los anuncios en pantalla (otro idioma o divisa). Usa la caché de main.
+// Vuelve a pedir los anuncios en pantalla (otro idioma o divisa). Usa la caché.
 async function refetchListings() {
   if (!lastResult || !shownListings.length) return;
   try {
@@ -427,6 +640,7 @@ async function refetchListings() {
     shownListings = res.listings;
     lastResult.url = res.url;
     renderResults();
+    renderPrice();
   } catch (err) {
     setStatus({ message: errorText(err), isError: true });
   }
@@ -436,18 +650,23 @@ async function refetchListings() {
 function renderStack() {
   const { item, ninja } = current;
   $('stackName').textContent = item.name;
-  $('stackMeta').textContent = [item.categoryLabel, item.stackSize ? `×${item.stackSize}` : null].filter(Boolean).join(' · ');
+  $('stackMeta').replaceChildren(...[
+    item.categoryLabel ? chip(item.categoryLabel) : null,
+    item.stackSize ? chip(`×${item.stackSize}`) : null,
+  ].filter(Boolean));
   const box = $('ninja');
   if (!ninja) {
-    box.replaceChildren(el('div', { class: 'hint' }, tr('stack.noNinja')));
+    box.classList.add('idle');
+    box.replaceChildren(el('div', { class: 'price-info' }, tr('stack.noNinja')));
   } else {
+    box.classList.remove('idle');
     const others = Object.entries(ninja.unit).filter(([c]) => c !== baseCurrency && c !== item.staticId);
     box.replaceChildren(
-      el('div', { class: 'hint' }, `${tr('stack.ninja')} · ${tr('stack.unit')}`),
-      el('div', { class: 'big' }, money(ninja.unit[baseCurrency], baseCurrency)),
-      el('div', { class: 'meta' }, others.map(([c, v]) => money(v, c)).join(' · ')),
+      el('div', { class: 'price-top' }, el('span', { class: 'eyebrow' }, `${tr('stack.ninja')} · ${tr('stack.unit')}`)),
+      el('div', { class: 'value' }, ...bigMoney('ninja', ninja.unit[baseCurrency], baseCurrency)),
+      el('div', { class: 'chips' }, others.map(([c, v]) => el('span', { class: 'chip money-chip' }, moneyNode(v, c)))),
       item.stackSize > 1 && ninja.total != null
-        ? el('div', {}, tr('stack.total', { n: item.stackSize, value: money(ninja.total, baseCurrency) }))
+        ? el('div', { class: 'price-info' }, tr('stack.total', { n: item.stackSize, value: money(ninja.total, baseCurrency) }))
         : null,
     );
   }
@@ -456,12 +675,13 @@ function renderStack() {
 
 async function loadExchange() {
   $('exchangeBtn').disabled = true;
-  setStatus({ key: 'status.searching' });
+  $('offers').replaceChildren(el('div', { class: 'results' }, Array.from({ length: 4 }, () => el('div', { class: 'listing skeleton' }, el('i'), el('i')))));
   try {
     exchange = await overlay.exchange();
     setStatus(null);
     renderOffers();
   } catch (err) {
+    renderOffers();
     setStatus({ message: errorText(err), isError: true });
   } finally {
     $('exchangeBtn').disabled = false;
@@ -473,34 +693,49 @@ function renderOffers() {
   $('exchangeWeb').classList.toggle('hidden', !exchange);
   if (!exchange) { box.replaceChildren(); return; }
   if (!exchange.offers.length) { box.replaceChildren(el('p', { class: 'hint' }, tr('stack.noOffers'))); return; }
+  const max = Math.max(1, ...exchange.offers.map((o) => o.perBase || 0));
   box.replaceChildren(
-    el('h3', {}, tr('stack.offersTitle')),
-    el('div', { class: 'results' }, exchange.offers.map((o) => el('div', { class: 'listing' },
-      el('div', { class: 'top' },
-        el('span', { class: 'price' }, money(o.per, o.currency),
-          o.perBase != null && o.currency !== baseCurrency
-            ? el('span', { class: 'approx' }, tr('listing.approx', { value: o.perBase, currency: currencyName(baseCurrency) }))
-            : null),
-        el('span', { class: 'meta' }, [tr('stack.stock', { n: o.stock }), timeAgo(o.indexed), o.account].filter(Boolean).join(' · ')))))),
+    el('div', { class: 'section-head' }, el('h2', {}, icon('tag', 14), el('span', {}, tr('stack.offersTitle')))),
+    el('div', { class: 'results' }, exchange.offers.map((o, i) => listingRow({
+      rank: i + 1,
+      price: moneyNode(o.per, o.currency),
+      approx: approxNode(o.perBase, o.currency),
+      meta: [tr('stack.stock', { n: o.stock }), timeAgo(o.indexed)].join(' · '),
+      ratio: o.perBase ? o.perBase / max : 0,
+      details: null,
+    }))),
   );
 }
 
 // ---------- Historial ----------
 async function loadHistory() {
   const entries = await overlay.getHistory();
-  const tbody = $('historyTable').querySelector('tbody');
   const date = new Intl.DateTimeFormat(lang, { dateStyle: 'short', timeStyle: 'short' });
-  tbody.replaceChildren(...entries.map((e) => el('tr', {},
-    el('td', {}, e.time ? date.format(new Date(e.time)) : ''),
-    el('td', {}, e.name, e.base && e.base !== e.name ? el('div', { class: 'hint' }, e.base) : null),
-    el('td', { class: 'num' }, e.listings == null ? '—' : e.listings >= 10000 ? '10000+' : e.listings),
-    el('td', { class: 'num' }, money(e.cheapest, e.currency)),
-    el('td', { class: 'num' }, money(e.median, e.currency)))));
+  $('historyList').replaceChildren(...entries.map((e) => {
+    const rarity = e.rarity || (e.source === 'poe.ninja' ? 'currency' : 'normal');
+    return el('div', { class: 'hist', 'data-rarity': rarity, title: e.time ? date.format(new Date(e.time)) : '' },
+      el('div', { class: 'glyph sm' }, icon(e.source === 'poe.ninja' ? 'currency' : ICONS.glyphFor(e.cat), 18)),
+      el('div', { class: 'hist-main' },
+        el('div', { class: `hist-name rarity-${rarity}` }, e.name || ''),
+        el('div', { class: 'hint' }, [
+          e.base && e.base !== e.name ? e.base : e.category, e.time ? timeAgo(e.time) : null,
+          e.listings != null ? tr('price.listings', { n: e.listings >= 10000 ? '10000+' : e.listings }) : null,
+        ].filter(Boolean).join(' · '))),
+      el('div', { class: 'hist-price' },
+        e.median != null ? moneyNode(e.median, e.currency) : el('span', { class: 'hint' }, '—'),
+        e.cheapest != null && e.cheapest !== e.median ? el('div', { class: 'hint' }, `${tr('compare.cheapest')} ${fmtNum(e.cheapest)}`) : null));
+  }));
   $('historyEmpty').classList.toggle('hidden', entries.length > 0);
-  $('historyTable').classList.toggle('hidden', entries.length === 0);
+  $('historyCount').textContent = entries.length > 99 ? '99+' : entries.length;
+  $('historyCount').classList.toggle('hidden', !entries.length);
 }
 
 // ---------- Ajustes ----------
+function toggleSettings(open = $('settings').classList.contains('hidden')) {
+  $('settings').classList.toggle('hidden', !open);
+  $('settingsBtn').classList.toggle('active', open);
+}
+
 async function loadSettings() {
   const cfg = await overlay.getConfig();
   lang = cfg.lang;
@@ -515,13 +750,15 @@ async function loadSettings() {
   $('focusOnShow').checked = cfg.focusOnShow;
   $('restoreClipboard').checked = cfg.restoreClipboard;
   $('contact').value = cfg.contact || '';
+  $('version').textContent = cfg.version ? `v${cfg.version}` : '';
   showBudget(cfg.budget);
   renderAll();
+  updateHistoryCount();
 }
 
 // ---------- Eventos ----------
 overlay.onItem(loadItem);
-overlay.onLoading((info) => setStatus({ message: info.message }));
+overlay.onLoading((info) => setStatus({ message: info.message, persist: true }));
 overlay.onError((info) => setStatus({ message: info.message, isError: true }));
 
 $('search').addEventListener('click', search);
@@ -529,8 +766,12 @@ $('more').addEventListener('click', more);
 $('openWeb').addEventListener('click', () => lastResult && overlay.openUrl(lastResult.url));
 $('exchangeBtn').addEventListener('click', loadExchange);
 $('exchangeWeb').addEventListener('click', () => exchange && overlay.openUrl(exchange.url));
-$('clearCompare').addEventListener('click', () => { history = []; renderCompare(); });
+$('clearCompare').addEventListener('click', () => { history = [history[history.length - 1]].filter(Boolean); renderCompare(); });
 $('minMode').addEventListener('change', (e) => applyMinMode(e.target.value));
+document.querySelectorAll('#minModeSeg [data-min]').forEach((b) => b.addEventListener('click', () => {
+  $('minMode').value = b.dataset.min;
+  $('minMode').dispatchEvent(new Event('change'));
+}));
 $('showMax').checked = showMax;
 $('showMax').addEventListener('change', (e) => {
   showMax = e.target.checked;
@@ -541,22 +782,24 @@ $('filters').addEventListener('change', () => { if (state) renderFiltersSummary(
 $('filters').addEventListener('input', () => { if (state) renderFiltersSummary(); });
 document.querySelectorAll('[data-select]').forEach((b) => b.addEventListener('click', () => quickSelect(b.dataset.select)));
 document.querySelectorAll('.tab').forEach((b) => b.addEventListener('click', () => showTab(b.dataset.tab)));
+$('status').addEventListener('click', () => setStatus(null));
 $('close').addEventListener('click', () => overlay.hide());
 $('pin').addEventListener('click', (e) => {
   const on = !e.currentTarget.classList.contains('active');
   e.currentTarget.classList.toggle('active', on);
   overlay.pin(on);
 });
-$('settingsBtn').addEventListener('click', () => $('settings').classList.toggle('hidden'));
+$('settingsBtn').addEventListener('click', () => toggleSettings());
+$('settings').addEventListener('click', (e) => { if (e.target === $('settings')) toggleSettings(false); });
 $('league').addEventListener('change', (e) => overlay.setConfig({ league: e.target.value }));
 $('lang').addEventListener('change', async (e) => {
   lang = e.target.value;
-  renderAll(); // la interfaz cambia ya; los modificadores llegan traducidos desde main
+  renderAll(); // la interfaz cambia ya; los modificadores llegan traducidos
   await overlay.setConfig({ lang });
 });
 $('baseCurrency').addEventListener('change', (e) => {
   baseCurrency = e.target.value;
-  overlay.setConfig({ baseCurrency }); // main rehace el objeto y los precios en la nueva divisa
+  overlay.setConfig({ baseCurrency }); // se rehace el objeto y los precios en la nueva divisa
 });
 $('position').addEventListener('change', (e) => overlay.setConfig({ position: e.target.value }));
 for (const id of ['autoSearch', 'focusOnShow', 'restoreClipboard']) {
@@ -575,23 +818,29 @@ $('exportHistory').addEventListener('click', async () => {
 // Doble clic para confirmar: un diálogo nativo quitaría el foco y ocultaría la ventana.
 let clearArmed = null;
 $('clearHistory').addEventListener('click', async (e) => {
-  const btn = e.currentTarget;
+  const label = e.currentTarget.querySelector('span');
   if (!clearArmed) {
-    btn.textContent = tr('history.confirmClear');
-    clearArmed = setTimeout(() => { clearArmed = null; btn.textContent = tr('history.clear'); }, 4000);
+    label.textContent = tr('history.confirmClear');
+    e.currentTarget.classList.add('armed');
+    const btn = e.currentTarget;
+    clearArmed = setTimeout(() => { clearArmed = null; label.textContent = tr('history.clear'); btn.classList.remove('armed'); }, 4000);
     return;
   }
   clearTimeout(clearArmed);
   clearArmed = null;
-  btn.textContent = tr('history.clear');
+  label.textContent = tr('history.clear');
+  e.currentTarget.classList.remove('armed');
   await overlay.clearHistory();
   loadHistory();
 });
 
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') overlay.hide();
-  else if (e.key === 'Enter' && tab === 'item' && state && !e.target.matches('select, button')) search();
+  if (e.key === 'Escape') {
+    if (!$('settings').classList.contains('hidden')) toggleSettings(false);
+    else overlay.hide();
+  } else if (e.key === 'Enter' && tab === 'item' && state && !e.target.matches('select, button')) search();
 });
 
+ICONS.hydrate();
 applyStaticTexts();
 loadSettings();

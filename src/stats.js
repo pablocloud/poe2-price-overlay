@@ -208,8 +208,13 @@
       if (hits >= 2 && !dup) out.push({ id: rule.id, value: total });
     }
     const max = MAX_AFFIXES[rarity];
-    if (max && mods.some((m) => m.affix)) {
-      const count = (affix) => new Set(mods.filter((m) => m.affix === affix).map((m) => m.modName || m.text)).size;
+    // Huecos libres: con Ctrl+Alt+C, o si se ha calculado el tipo de todos los afijos explícitos
+    // (si dos afijos se suman en una línea, esa línea no encaja y no se cuentan huecos).
+    const explicit = mods.filter((m) => m.stat && m.type === 'explicit');
+    const known = mods.some((m) => m.advanced)
+      || (explicit.length > 0 && explicit.every((m) => m.affix && !m.tierAmbiguous));
+    if (max && known) {
+      const count = (affix) => new Set(mods.filter((m) => m.affix === affix).map((m) => m.modName || m.tierGroup || m.text)).size;
       const freePrefix = max - count('prefix');
       const freeSuffix = max - count('suffix');
       if (freePrefix > 0) out.push({ id: 'pseudo.pseudo_number_of_empty_prefix_mods', value: freePrefix, exact: true });

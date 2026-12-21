@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<!-- Fondo del instalador .dmg (660x400 puntos). Se convierte a PNG con scripts/render-assets.sh -->
+<html><head><meta charset="utf-8"><style>
+  html, body { margin: 0; width: 660px; height: 400px; overflow: hidden; }
+  body {
+    font-family: -apple-system, system-ui, sans-serif; color: #ebe2d2; position: relative;
+    background: radial-gradient(90% 80% at 50% 0%, #33261a 0%, #17110c 60%, #0d0a07 100%);
+  }
+  .head { position: absolute; top: 34px; left: 0; right: 0; display: flex; justify-content: center; align-items: center; gap: 12px; }
+  .head img { width: 46px; height: 46px; }
+  .title { font: 600 27px/1 "Iowan Old Style", Palatino, Georgia, serif; letter-spacing: .02em;
+    background: linear-gradient(180deg, #ffeab0, #d99a3a); -webkit-background-clip: text; color: transparent; }
+  .sub { font-size: 12px; color: #9c8f79; margin-top: 4px; letter-spacing: .02em; }
+  /* Placas de tono medio detrás de los nombres de los iconos (legibles en blanco y en negro) */
+  .plate { position: absolute; top: 267px; height: 25px; border-radius: 12.5px; background: #74624a;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.12); }
+  .glow { position: absolute; top: 120px; width: 170px; height: 170px; border-radius: 50%;
+    background: radial-gradient(circle, rgba(229,179,87,.18), transparent 65%); }
+  svg.arrow { position: absolute; left: 255px; top: 175px; }
+  .foot { position: absolute; bottom: 22px; left: 0; right: 0; text-align: center; }
+  .foot .main { font-size: 13px; font-weight: 600; color: #f7d98f; }
+  .foot .small { font-size: 10.5px; color: #8a7e69; margin-top: 5px; }
+</style></head><body>
+  <div class="head"><img src="icon.svg"><div><div class="title">POE2 Price Overlay</div><div class="sub">Price checks for Path of Exile 2 · Tasador para Path of Exile 2</div></div></div>
+  <div class="glow" style="left:85px"></div><div class="glow" style="left:405px"></div>
+  <div class="plate" style="left:78px; width:184px"></div><div class="plate" style="left:420px; width:140px"></div>
+  <svg class="arrow" width="150" height="50" viewBox="0 0 150 50">
+    <defs><linearGradient id="a" gradientUnits="userSpaceOnUse" x1="8" y1="0" x2="128" y2="0"><stop offset="0" stop-color="#e5b357" stop-opacity=".2"/><stop offset="1" stop-color="#f7d98f"/></linearGradient></defs>
+    <path d="M8 25 H128" stroke="url(#a)" stroke-width="3" stroke-dasharray="2 9" stroke-linecap="round" fill="none"/>
+    <path d="M122 13 L140 25 L122 37" stroke="#f7d98f" stroke-width="3.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+  </svg>
+  <div class="foot">
+    <div class="main">Drag the app to Applications · Arrastra la app a Aplicaciones</div>
+    <div class="small">If macOS blocks it: System Settings › Privacy &amp; Security › Open Anyway<br>Si macOS la bloquea: Ajustes del Sistema › Privacidad y seguridad › Abrir igualmente</div>
+  </div>
+</body></html>
