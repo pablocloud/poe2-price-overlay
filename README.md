@@ -3,29 +3,43 @@
 </p>
 
 <p align="center">
-  <a href="../../releases/latest"><img alt="Download" src="https://img.shields.io/badge/download-latest%20release-e5b357?style=for-the-badge&labelColor=1a1612"></a>
-  <img alt="macOS · Windows · Linux" src="https://img.shields.io/badge/macOS%20·%20Windows%20·%20Linux-1a1612?style=for-the-badge">
-  <img alt="MIT license" src="https://img.shields.io/badge/license-MIT-1a1612?style=for-the-badge">
+  <a href="../../releases/latest/download/POE2-Price-Overlay-macOS.dmg"><img alt="Download for macOS" src="https://img.shields.io/badge/Download-macOS-e5b357?style=for-the-badge&labelColor=1a1612&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjIuNiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48cGF0aCBkPSJNMTIgM3YxMk02LjUgMTAgMTIgMTUuNSAxNy41IDEwTTQgMjAuNWgxNiIvPjwvc3ZnPg%3D%3D"></a>
+  <a href="../../releases/latest/download/POE2-Price-Overlay-Windows-Setup.exe"><img alt="Download for Windows" src="https://img.shields.io/badge/Download-Windows-e5b357?style=for-the-badge&labelColor=1a1612&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjIuNiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48cGF0aCBkPSJNMTIgM3YxMk02LjUgMTAgMTIgMTUuNSAxNy41IDEwTTQgMjAuNWgxNiIvPjwvc3ZnPg%3D%3D"></a>
+  <a href="../../releases/latest/download/POE2-Price-Overlay-Linux.AppImage"><img alt="Download for Linux" src="https://img.shields.io/badge/Download-Linux-e5b357?style=for-the-badge&labelColor=1a1612&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjIuNiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48cGF0aCBkPSJNMTIgM3YxMk02LjUgMTAgMTIgMTUuNSAxNy41IDEwTTQgMjAuNWgxNiIvPjwvc3ZnPg%3D%3D"></a>
+</p>
+
+<p align="center">
+  <img alt="Free and open source" src="https://img.shields.io/badge/free%20%26%20open%20source-1a1612?style=flat-square">
+  <img alt="MIT license" src="https://img.shields.io/badge/license-MIT-1a1612?style=flat-square&labelColor=3a3128">
+  <img alt="Built with Tauri 2" src="https://img.shields.io/badge/built%20with-Tauri%202-1a1612?style=flat-square&labelColor=3a3128">
 </p>
 
 <p align="center"><b>English</b> · <a href="README.es.md">Español</a></p>
 
-A small, fast price checker for **Path of Exile 2**. Hover an item in the game, press **Ctrl+C**, and a window shows up next to your cursor with the cheapest and median price on the official trade site. Untick an affix to see how much it is really worth.
+**POE2 Price Overlay** is a small, fast price checker for **Path of Exile 2**. Hover an item in the game, press **Ctrl+C**, and a window shows up next to your cursor with the cheapest and median price on the official trade site. Untick an affix to see how much it is really worth.
 
-- 🪶 **Tiny**: a 4 MB installer, built with [Tauri](https://tauri.app). It uses the system web view and does not bundle a whole browser.
+- ⚡ **Instant**: the price appears as soon as you copy the item, with the tier of every affix.
+- 🪶 **Tiny**: a small installer built with [Tauri](https://tauri.app). It uses your system's web view instead of bundling a whole browser.
 - 🧭 **Stays out of your way**: always on top, it does not steal focus from the game, and your clipboard is restored after reading the item.
 - 🌍 **English and Spanish**: the whole UI, the affixes and the listings. The game language is detected automatically.
+- 🔒 **Private**: no account, no ads, no telemetry. It only talks to the official trade site and poe.ninja.
+
+<table>
+<tr>
+<td width="50%"><img src="docs/screenshots/item.png" alt="Price check of a ring with the tier of every affix"></td>
+<td width="50%"><img src="docs/screenshots/currency.png" alt="Currency price from poe.ninja"></td>
+</tr>
+</table>
 
 ## Download
 
-Get the latest version from the **[Releases page](../../releases/latest)**:
-
-| System | File |
+| System | Installer |
 |---|---|
-| macOS, Apple Silicon (M1 and newer) | `…_aarch64.dmg` |
-| macOS, Intel | `…_x64.dmg` |
-| Windows 10 / 11 | `…_x64-setup.exe` (or `.msi`) |
-| Linux | `.AppImage`, `.deb` or `.rpm` |
+| **macOS** (Apple Silicon and Intel) | [POE2-Price-Overlay-macOS.dmg](../../releases/latest/download/POE2-Price-Overlay-macOS.dmg) |
+| **Windows** 10 / 11 | [POE2-Price-Overlay-Windows-Setup.exe](../../releases/latest/download/POE2-Price-Overlay-Windows-Setup.exe) · [.msi](../../releases/latest/download/POE2-Price-Overlay-Windows.msi) |
+| **Linux** | [.AppImage](../../releases/latest/download/POE2-Price-Overlay-Linux.AppImage) · [.deb](../../releases/latest/download/POE2-Price-Overlay-Linux.deb) · [.rpm](../../releases/latest/download/POE2-Price-Overlay-Linux.rpm) |
+
+These links always point to the latest version. Every version, its changes and the SHA-256 checksums are on the **[Releases page](../../releases)**. To update, install the new version over the old one: your settings and history are kept.
 
 <details>
 <summary><b>macOS says the app “can’t be opened” or “Apple could not verify it”</b></summary>
@@ -51,50 +65,57 @@ Click **More info › Run anyway**. SmartScreen warns about any app without a pa
 <details>
 <summary><b>Linux</b></summary>
 
-AppImage: `chmod +x POE2*.AppImage` and run it. The always-on-top window works on X11. On Wayland it depends on your compositor, and it usually works through XWayland.
+AppImage: `chmod +x POE2-Price-Overlay-Linux.AppImage` and run it. The always-on-top window works on X11. On Wayland it depends on your compositor, and it usually works through XWayland.
 </details>
 
 ## How to use it
 
 1. Play in **windowed fullscreen** so the overlay can sit on top of the game.
-2. Hover an item and press **Ctrl+C**. The app works out each affix's tier and whether it is a prefix or a suffix. **Ctrl+Alt+C** makes the game give them exactly.
+2. Hover an item and press **Ctrl+C**.
 3. The price appears right away. Untick or tick affixes, change the minimums and press **Search** (or Enter) to compare.
 
 | Shortcut | What it does |
 |---|---|
 | `Ctrl+C` in game | Price check the item under the cursor |
+| `Ctrl+Alt+C` in game | Same, with the exact tiers given by the game |
 | `Alt+Shift+P` | Show or hide the window |
 | `Enter` / `Esc` | Search / hide |
 
 ## Features
 
+### The price, front and centre
+A big card shows the cheapest listing and the median of the 10 cheapest, a liquidity badge (how many listings there are) and a strip with how those 10 prices are spread out, so one lowball listing does not fool you. Prices listed in other currencies are converted to exalted, divine or chaos orbs with poe.ninja rates.
+
+### Tiers for every affix
+Even with a plain Ctrl+C, the app works out each affix's tier from its value with the PoE2 mod tables, tells prefixes from suffixes and shows the tier range on hover.
+
+| Tier | Meaning |
+|---|---|
+| `T2` | Tier 2. Hover it for the range (e.g. 60–79) and the affix level |
+| `T1?` | The value fits more than one reading: a double affix such as evasion + life, or rarity as a prefix or a suffix. Hover it to see every option, or copy with Ctrl+Alt+C to know for sure |
+| `T6+` | The line adds up two affixes, because the game merges affixes that give the same stat |
+
+Listings show GGG's own tier for each affix, merged lines included (`P7+S2`). Implicits, runes, pseudo totals and uniques have no tiers in the game, so none is shown.
+
+### Compare by ticking affixes
+- Every affix comes with a checkbox and an editable minimum. The default minimum can be the value −10 %, the tier floor or the exact value.
+- Quick buttons select all affixes, none, only prefixes or only suffixes.
+- Pseudo totals you can filter on: elemental, chaos and total resistances, attributes, life, and empty prefixes or suffixes.
+- Filters for exact base, item level, quality, sockets, corrupted state and online sellers.
+- Each search is kept with what changed (affixes added in green, removed in red), the number of listings, the cheapest and the median. Click a row to bring that selection back.
+
 <table>
 <tr>
 <td width="50%"><img src="docs/screenshots/compare.png" alt="Comparing searches"></td>
-<td width="50%"><img src="docs/screenshots/currency.png" alt="Currency prices from poe.ninja"><br><br><img src="docs/screenshots/history.png" alt="History of checked items"></td>
-</tr>
-<tr>
-<td width="50%"><img src="docs/screenshots/welcome.png" alt="Welcome screen"></td>
-<td width="50%"><img src="docs/screenshots/settings.png" alt="Settings"></td>
+<td width="50%"><img src="docs/screenshots/history.png" alt="History of checked items"><br><br><img src="docs/screenshots/settings.png" alt="Settings"></td>
 </tr>
 </table>
 
-**The price, front and centre.** A big card shows the cheapest listing and the median of the 10 cheapest, a liquidity badge (how many listings there are) and a strip with how those 10 prices are spread out, so one lowball listing does not fool you.
+### Currency and stackables
+Orbs, runes, essences, soul cores… show the poe.ninja price per unit and for the whole stack. One click shows live offers from GGG's currency exchange.
 
-**Gear (rings, weapons, armour…)**
-- Every affix comes with a checkbox and an editable minimum. The default minimum can be the value −10 %, the tier floor or the exact value.
-- **Tiers for every affix**, even with a plain Ctrl+C: the app works them out from the values with the PoE2 mod tables, tells prefixes from suffixes and shows the tier range on hover. When a value fits more than one reading (a double affix such as evasion + life, or rarity as prefix or suffix) the tier shows a “?” and lists every option. Listings show GGG's own tier for each affix.
-- Pseudo totals you can filter on: elemental, chaos and total resistances, attributes, life, and empty prefixes or suffixes.
-- Filters for exact base, item level, quality, sockets, corrupted state and online sellers.
-- **Compare**: each search is kept with what changed (affixes added in green, removed in red), the number of listings, the cheapest and the median. Click a row to bring that selection back.
-
-**Currency and stackables (orbs, runes, essences, soul cores…)**
-- poe.ninja price per unit and for the whole stack.
-- One click shows live offers from GGG's currency exchange.
-
-**Everything in one currency.** Prices listed in other currencies are converted to exalted, divine or chaos orbs with poe.ninja rates.
-
-**History.** Every item you check is saved with its prices, and you can export it to CSV (it opens fine in Excel).
+### History
+Every item you check is saved with its prices, and you can export it to CSV (it opens fine in Excel).
 
 ### Settings
 
@@ -116,23 +137,53 @@ Yes. It works like the price checkers GGG already tolerates:
 - It uses the public trade API and **respects GGG's rate limits**. It follows the server's real counters, shows how many searches you have left, warns you instead of searching when you are close to the limit, and serves identical searches from a 3-minute cache.
 - In ⚙ you can add a contact to the User-Agent, as GGG asks of third-party tools.
 
+**Privacy.** There is no account and no telemetry. The app only connects to `pathofexile.com` (trade search) and `poe.ninja` (currency prices). Settings and history stay on your computer.
+
+## FAQ
+
+<details>
+<summary><b>The window does not show up over the game</b></summary>
+
+Switch the game to **windowed fullscreen** (borderless). Exclusive fullscreen draws over every other window. `Alt+Shift+P` shows or hides the overlay at any time.
+</details>
+
+<details>
+<summary><b>It says I am close to the search limit</b></summary>
+
+GGG limits how many searches each player can make per minute. The dots next to the Search button show how many you have left. Wait a few seconds, or turn off “Search as soon as an item is copied” to search only when you want.
+</details>
+
+<details>
+<summary><b>A tier shows “?”</b></summary>
+
+With a plain Ctrl+C the game does not say which affix produced a line, and some values fit more than one tier (for example, rarity can be a prefix or a suffix). Hover the tier to see the options, or copy with **Ctrl+Alt+C** to get the exact tier from the game.
+</details>
+
 ## Build from source
 
 You need [Node.js](https://nodejs.org) 20+ and [Rust](https://rustup.rs). On Linux you also need [Tauri's system dependencies](https://v2.tauri.app/start/prerequisites/).
 
 ```bash
 npm install
-npm start          # run in development mode
-npm run build      # installer for the current system, in src-tauri/target/release/bundle/
-npm test           # unit tests (no network)
-npm run smoke      # end-to-end test with the real app and API (uses 2–3 searches)
-npm run preview    # UI with sample data in the browser, no Tauri or network needed
-npm run assets     # regenerate icons, installer background, screenshots and banner (macOS + Chrome)
-npm run tiers      # refresh the tier table (src/tiers-data.js) after a game patch
+npm start           # run in development mode
+npm run build       # installer for the current system, in src-tauri/target/release/bundle/
+npm test            # unit tests (no network)
+npm run smoke       # end-to-end test with the real app and API (uses 2–3 searches)
+npm run preview     # UI with sample data in the browser, no Tauri or network needed
+npm run assets      # regenerate icons, installer background, screenshots and banner (macOS + Chrome)
+npm run tiers       # refresh the tier table (src/tiers-data.js) after a game patch
 npm run check-tiers # compare calculated tiers with GGG's on real listings (a few API requests)
 ```
 
-**Publishing a release:** push a tag such as `v0.4.0`. The [Release workflow](.github/workflows/release.yml) builds the installers for macOS (Apple Silicon and Intel), Windows and Linux and creates a draft release with all of them. Review it and click Publish.
+### Releases
+
+Every push to `main` runs the tests and the [Build & Release workflow](.github/workflows/release.yml). It builds the installers for macOS (one universal `.dmg`), Windows and Linux, and publishes them on Releases as `vX.Y.Z`, the version in `package.json`. Nothing is published unless all three systems build.
+
+- **New version:** `npm version patch` (or `minor` / `major`) bumps the version in `package.json`, `tauri.conf.json` and `Cargo.toml` and commits it. Then `git push`. A new release is created with the list of changes.
+- **Same version:** a push without a version bump replaces the installers of the current release, so the download links always have the latest build.
+- Pushes that only change Markdown files or `docs/` do not trigger a build. You can also run the workflow by hand from the Actions tab.
+
+### Project structure
 
 | Path | What it does |
 |---|---|
@@ -145,15 +196,27 @@ npm run check-tiers # compare calculated tiers with GGG's on real listings (a fe
 | `src/prices.js` | poe.ninja rates and currency conversion |
 | `src/tiers.js`, `src/tiers-data.js` | Tier of each affix worked out from its value (table built by `npm run tiers` from [repoe-fork](https://repoe-fork.github.io/poe2/)) |
 | `src/i18n.js` | All UI text in every language |
+| `scripts/publish-release.sh` | Creates or updates the GitHub release (used by the workflow) |
 
 **Adding a language:** add an entry in `src/i18n.js` and its trade site in `SITES` (`src/trade.js`). `test/i18n.test.js` tells you if any text is missing.
+
+## Contributing
+
+Bug reports and pull requests are welcome. If an item is not recognised or a price looks wrong, open an issue and paste the text the game copied with Ctrl+C.
 
 ## Known limitations
 
 - The median uses the 10 cheapest listings.
 - poe.ninja does not price everything (lineage gems, for example). Those prices stay in their original currency.
-- No automatic updates yet. Check the Releases page for new versions.
+- No automatic updates yet. New versions are on the Releases page.
 - Spanish item headers (`Clase de objeto`, `Rareza`…) have not been tested with the real game client yet.
+
+## Credits
+
+- Trade data from the official [Path of Exile trade site](https://www.pathofexile.com/trade2).
+- Currency prices from [poe.ninja](https://poe.ninja).
+- Mod tables for tiers from [repoe-fork](https://repoe-fork.github.io/poe2/).
+- Built with [Tauri](https://tauri.app).
 
 ## License
 

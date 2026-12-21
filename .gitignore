@@ -4,3 +4,5 @@ smoke-output/
 src-tauri/target/
 src-tauri/gen/
 .DS_Store
+.idea/
+.vscode/

@@ -1,49 +1,75 @@
-# Compila los instaladores de macOS, Windows y Linux y crea un borrador de release.
-# Se lanza al subir una etiqueta (git tag v0.4.0 && git push origin v0.4.0) o a mano desde Actions.
-name: Release
+# Cada push a main compila los instaladores de macOS, Windows y Linux y los publica en Releases.
+#
+# - La versión sale de src-tauri/tauri.conf.json (npm version patch|minor|major la sube en todos los archivos).
+# - Versión nueva → release nueva vX.Y.Z, marcada como la última.
+# - Misma versión → se sustituyen los instaladores de esa release y su etiqueta pasa al commit nuevo.
+# - Los archivos tienen nombre fijo (POE2-Price-Overlay-macOS.dmg…), así los enlaces
+#   releases/latest/download/… del README siempre bajan la última versión.
+# - Solo se publica si compilan los tres sistemas; si falla uno, la release no cambia.
+name: Build & Release
 
 on:
   push:
-    tags: ['v*']
+    branches: [main]
+    paths-ignore: ['**.md', 'docs/**', 'LICENSE', '.github/ISSUE_TEMPLATE/**']
   workflow_dispatch:
+
+# Si llegan dos pushes seguidos, solo se publica el último.
+concurrency:
+  group: release
+  cancel-in-progress: true
 
 permissions:
   contents: write
 
 jobs:
+  test:
+    name: Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+
   build:
-    name: ${{ matrix.name }}
+    name: Build ${{ matrix.name }}
+    needs: test
     strategy:
-      fail-fast: false
+      fail-fast: true
       matrix:
         include:
-          - name: macOS (Apple Silicon)
+          - name: macOS
             os: macos-latest
-            args: --target aarch64-apple-darwin
-            rust-targets: aarch64-apple-darwin
-          - name: macOS (Intel)
-            os: macos-latest
-            args: --target x86_64-apple-darwin
-            rust-targets: x86_64-apple-darwin
+            # Un solo .dmg para Apple Silicon e Intel.
+            args: --target universal-apple-darwin
+            rust-targets: aarch64-apple-darwin,x86_64-apple-darwin
+            bundle: src-tauri/target/universal-apple-darwin/release/bundle
           - name: Windows
             os: windows-latest
             args: ''
             rust-targets: ''
+            bundle: src-tauri/target/release/bundle
           - name: Linux
+            # 22.04: el AppImage funciona también en distribuciones con glibc más antigua.
             os: ubuntu-22.04
             args: ''
             rust-targets: ''
+            bundle: src-tauri/target/release/bundle
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - name: Dependencias de Linux
+      - name: Linux dependencies
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
@@ -55,32 +81,67 @@ jobs:
       - uses: swatinem/rust-cache@v2
         with:
           workspaces: './src-tauri -> target'
+          key: ${{ matrix.name }}
 
       - run: npm ci
-      - run: npm test
 
-      - uses: tauri-apps/tauri-action@v0
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build installers
+        shell: bash
+        run: |
+          build() { npx tauri build ${{ matrix.args }}; }
+          if [ "$RUNNER_OS" = macOS ]; then
+            # Con CI=true Tauri no decora el .dmg (fondo y posición de iconos).
+            # Primero se intenta decorado; si Finder falla en el runner, se repite sin decorar.
+            CI=false build || { echo "::warning::El .dmg se ha creado sin fondo (reintento)"; CI=true build; }
+          else
+            build
+          fi
+
+      - name: Collect installers
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          B='${{ matrix.bundle }}'
+          mkdir -p out
+          take() { # take <nombre final> <patrón>
+            local files=($2)
+            [ ${#files[@]} -eq 1 ] || { echo "::error::Se esperaba un archivo para $2 y hay ${#files[@]}"; exit 1; }
+            cp "${files[0]}" "out/$1"
+          }
+          case "$RUNNER_OS" in
+            macOS)   take POE2-Price-Overlay-macOS.dmg        "$B/dmg/*.dmg" ;;
+            Windows) take POE2-Price-Overlay-Windows-Setup.exe "$B/nsis/*-setup.exe"
+                     take POE2-Price-Overlay-Windows.msi       "$B/msi/*.msi" ;;
+            Linux)   take POE2-Price-Overlay-Linux.AppImage    "$B/appimage/*.AppImage"
+                     take POE2-Price-Overlay-Linux.deb         "$B/deb/*.deb"
+                     take POE2-Price-Overlay-Linux.rpm         "$B/rpm/*.rpm" ;;
+          esac
+          ls -l out
+
+      - uses: actions/upload-artifact@v7
         with:
-          tagName: v__VERSION__
-          releaseName: POE2 Price Overlay v__VERSION__
-          releaseDraft: true
-          prerelease: false
-          args: ${{ matrix.args }}
-          releaseBody: |
-            ## Download
+          name: installers-${{ matrix.name }}
+          path: out/*
+          if-no-files-found: error
+          retention-days: 7
 
-            | System | File |
-            |---|---|
-            | macOS, Apple Silicon (M1 and newer) | `…_aarch64.dmg` |
-            | macOS, Intel | `…_x64.dmg` |
-            | Windows 10 / 11 | `…_x64-setup.exe` or `.msi` |
-            | Linux | `.AppImage`, `.deb` or `.rpm` |
+  publish:
+    name: Publish release
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # historial y etiquetas para la lista de cambios
 
-            **First launch on macOS:** the app is not signed with a paid Apple certificate. Open it once, then go to *System Settings › Privacy & Security* and click *Open Anyway*.
-            **Windows:** if SmartScreen warns you, click *More info › Run anyway*.
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: installers-*
+          merge-multiple: true
+          path: out
 
-            ---
-            **Primera vez en macOS:** la app no está firmada con un certificado de pago de Apple. Ábrela una vez y luego ve a *Ajustes del Sistema › Privacidad y seguridad* y pulsa *Abrir igualmente*.
-            **Windows:** si SmartScreen avisa, pulsa *Más información › Ejecutar de todas formas*.
+      - name: Create or update the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/publish-release.sh out

@@ -1,17 +1,18 @@
-# Pruebas unitarias en cada push y pull request (sin red ni compilación nativa).
+# Pruebas unitarias en pull requests y en ramas que no son main (sin red ni compilación nativa).
+# Los pushes a main ya pasan las pruebas en release.yml antes de compilar.
 name: Tests
 
 on:
-  push:
-    branches: [main]
   pull_request:
+  push:
+    branches-ignore: [main]
 
 jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm

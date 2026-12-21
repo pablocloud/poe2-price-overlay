@@ -3,36 +3,43 @@
 </p>
 
 <p align="center">
-  <a href="../../releases/latest"><img alt="Descargar" src="https://img.shields.io/badge/descargar-última%20versión-e5b357?style=for-the-badge&labelColor=1a1612"></a>
-  <img alt="macOS · Windows · Linux" src="https://img.shields.io/badge/macOS%20·%20Windows%20·%20Linux-1a1612?style=for-the-badge">
-  <img alt="Licencia MIT" src="https://img.shields.io/badge/licencia-MIT-1a1612?style=for-the-badge">
+  <a href="../../releases/latest/download/POE2-Price-Overlay-macOS.dmg"><img alt="Descargar para macOS" src="https://img.shields.io/badge/Descargar-macOS-e5b357?style=for-the-badge&labelColor=1a1612&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjIuNiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48cGF0aCBkPSJNMTIgM3YxMk02LjUgMTAgMTIgMTUuNSAxNy41IDEwTTQgMjAuNWgxNiIvPjwvc3ZnPg%3D%3D"></a>
+  <a href="../../releases/latest/download/POE2-Price-Overlay-Windows-Setup.exe"><img alt="Descargar para Windows" src="https://img.shields.io/badge/Descargar-Windows-e5b357?style=for-the-badge&labelColor=1a1612&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjIuNiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48cGF0aCBkPSJNMTIgM3YxMk02LjUgMTAgMTIgMTUuNSAxNy41IDEwTTQgMjAuNWgxNiIvPjwvc3ZnPg%3D%3D"></a>
+  <a href="../../releases/latest/download/POE2-Price-Overlay-Linux.AppImage"><img alt="Descargar para Linux" src="https://img.shields.io/badge/Descargar-Linux-e5b357?style=for-the-badge&labelColor=1a1612&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjIuNiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48cGF0aCBkPSJNMTIgM3YxMk02LjUgMTAgMTIgMTUuNSAxNy41IDEwTTQgMjAuNWgxNiIvPjwvc3ZnPg%3D%3D"></a>
+</p>
+
+<p align="center">
+  <img alt="Gratis y de código abierto" src="https://img.shields.io/badge/gratis%20y%20de%20código%20abierto-1a1612?style=flat-square">
+  <img alt="Licencia MIT" src="https://img.shields.io/badge/licencia-MIT-1a1612?style=flat-square&labelColor=3a3128">
+  <img alt="Hecha con Tauri 2" src="https://img.shields.io/badge/hecha%20con-Tauri%202-1a1612?style=flat-square&labelColor=3a3128">
 </p>
 
 <p align="center"><a href="README.md">English</a> · <b>Español</b></p>
 
-Un tasador pequeño y rápido para **Path of Exile 2**. Pasas el ratón por un objeto en el juego, pulsas **Ctrl+C** y junto al cursor aparece una ventana con el precio más barato y la mediana de la web oficial de trade. Quita un afijo y verás cuánto vale de verdad.
+**POE2 Price Overlay** es un tasador pequeño y rápido para **Path of Exile 2**. Pasas el ratón por un objeto en el juego, pulsas **Ctrl+C** y junto al cursor aparece una ventana con el precio más barato y la mediana de la web oficial de trade. Quita un afijo y verás cuánto vale de verdad.
 
-- 🪶 **Ligera**: el instalador ocupa 4 MB. Está hecha con [Tauri](https://tauri.app), que usa el navegador del sistema en vez de llevar uno dentro.
+- ⚡ **Al instante**: el precio aparece nada más copiar el objeto, con el tier de cada afijo.
+- 🪶 **Ligera**: un instalador pequeño, hecho con [Tauri](https://tauri.app), que usa el navegador del sistema en vez de llevar uno dentro.
 - 🧭 **No estorba**: siempre encima, no le quita el foco al juego y te devuelve el portapapeles después de leer el objeto.
 - 🌍 **En español e inglés**: toda la interfaz, los afijos y los anuncios. El idioma del juego se detecta solo.
+- 🔒 **Privada**: sin cuenta, sin anuncios y sin telemetría. Solo se conecta a la web oficial de trade y a poe.ninja.
 
 <table>
 <tr>
-<td width="50%"><img src="docs/screenshots/item-es.png" alt="Precio de un anillo"></td>
+<td width="50%"><img src="docs/screenshots/item-es.png" alt="Precio de un anillo con el tier de cada afijo"></td>
 <td width="50%"><img src="docs/screenshots/currency-es.png" alt="Precio de una divisa en poe.ninja"></td>
 </tr>
 </table>
 
 ## Descargar
 
-Descarga la última versión desde la **[página de Releases](../../releases/latest)**:
-
-| Sistema | Archivo |
+| Sistema | Instalador |
 |---|---|
-| macOS, Apple Silicon (M1 o posterior) | `…_aarch64.dmg` |
-| macOS, Intel | `…_x64.dmg` |
-| Windows 10 / 11 | `…_x64-setup.exe` (o `.msi`) |
-| Linux | `.AppImage`, `.deb` o `.rpm` |
+| **macOS** (Apple Silicon e Intel) | [POE2-Price-Overlay-macOS.dmg](../../releases/latest/download/POE2-Price-Overlay-macOS.dmg) |
+| **Windows** 10 / 11 | [POE2-Price-Overlay-Windows-Setup.exe](../../releases/latest/download/POE2-Price-Overlay-Windows-Setup.exe) · [.msi](../../releases/latest/download/POE2-Price-Overlay-Windows.msi) |
+| **Linux** | [.AppImage](../../releases/latest/download/POE2-Price-Overlay-Linux.AppImage) · [.deb](../../releases/latest/download/POE2-Price-Overlay-Linux.deb) · [.rpm](../../releases/latest/download/POE2-Price-Overlay-Linux.rpm) |
+
+Estos enlaces bajan siempre la última versión. Todas las versiones, sus cambios y las sumas SHA-256 están en la **[página de Releases](../../releases)**. Para actualizar, instala la versión nueva encima de la anterior: se conservan los ajustes y el historial.
 
 <details>
 <summary><b>macOS dice que la app «no se puede abrir» o que «Apple no ha podido verificarla»</b></summary>
@@ -58,24 +65,44 @@ Pulsa **Más información › Ejecutar de todas formas**. SmartScreen avisa con 
 <details>
 <summary><b>Linux</b></summary>
 
-AppImage: `chmod +x POE2*.AppImage` y ejecútala. La ventana siempre encima funciona en X11. En Wayland depende del compositor; con XWayland suele funcionar.
+AppImage: `chmod +x POE2-Price-Overlay-Linux.AppImage` y ejecútala. La ventana siempre encima funciona en X11. En Wayland depende del compositor; con XWayland suele funcionar.
 </details>
 
 ## Cómo se usa
 
 1. Juega en **pantalla completa en ventana** (windowed fullscreen) para que la ventana se vea encima del juego.
-2. Pasa el ratón por un objeto y pulsa **Ctrl+C**. La app calcula el tier de cada afijo y si es prefijo o sufijo. Con **Ctrl+Alt+C** el juego los da exactos.
+2. Pasa el ratón por un objeto y pulsa **Ctrl+C**.
 3. El precio aparece al momento. Marca o desmarca afijos, cambia los mínimos y pulsa **Buscar** (o Enter) para comparar.
 
 | Atajo | Qué hace |
 |---|---|
 | `Ctrl+C` en el juego | Tasa el objeto bajo el cursor |
+| `Ctrl+Alt+C` en el juego | Lo mismo, con los tiers exactos que da el juego |
 | `Alt+Shift+P` | Muestra u oculta la ventana |
 | `Enter` / `Esc` | Buscar / ocultar |
 
 ## Qué hace
 
-**El precio, a la vista.** Una tarjeta grande muestra el anuncio más barato y la mediana de los 10 más baratos, un indicador de liquidez (cuántos anuncios hay) y una franja con el reparto de esos 10 precios, para que un anuncio tirado de precio no te engañe.
+### El precio, a la vista
+Una tarjeta grande muestra el anuncio más barato y la mediana de los 10 más baratos, un indicador de liquidez (cuántos anuncios hay) y una franja con el reparto de esos 10 precios, para que un anuncio tirado de precio no te engañe. Los precios en otras divisas se convierten a exaltados, divinos o caos con los tipos de cambio de poe.ninja.
+
+### Tier de todos los afijos
+También con Ctrl+C normal, la app calcula el tier de cada afijo por su valor con las tablas de modificadores de PoE2, distingue prefijos y sufijos y enseña el rango del tier al pasar el ratón.
+
+| Tier | Qué significa |
+|---|---|
+| `T2` | Tier 2. Pasa el ratón para ver el rango (p. ej. 60–79) y el nivel del afijo |
+| `T1?` | El valor admite varias lecturas: un afijo doble como evasión + vida, o la rareza como prefijo o como sufijo. Pasa el ratón para ver todas, o copia con Ctrl+Alt+C para saberlo seguro |
+| `T6+` | La línea suma dos afijos, porque el juego junta los que dan el mismo stat |
+
+En los anuncios se ve el tier que da GGG para cada afijo, también en las líneas sumadas (`P7+S2`). Los implícitos, las runas, los totales y los únicos no tienen tier en el juego, así que no se muestra.
+
+### Compara marcando afijos
+- Cada afijo tiene su casilla y un mínimo editable. El mínimo por defecto puede ser el valor −10 %, el suelo del tier o el valor exacto.
+- Botones rápidos para marcar todos, ninguno, solo prefijos o solo sufijos.
+- Totales para filtrar: resistencias (elementales, de caos y totales), atributos, vida, y prefijos o sufijos libres.
+- Filtros de base exacta, iLvl, calidad, engarces, corrompido y vendedores online.
+- Cada búsqueda queda guardada con lo que cambió (afijos añadidos en verde y quitados en rojo), el número de anuncios, el más barato y la mediana. Pulsa una fila para recuperar esa selección.
 
 <table>
 <tr>
@@ -84,20 +111,11 @@ AppImage: `chmod +x POE2*.AppImage` y ejecútala. La ventana siempre encima func
 </tr>
 </table>
 
-**Equipo (anillos, armas, armaduras…)**
-- Cada afijo tiene su casilla y un mínimo editable. El mínimo por defecto puede ser el valor −10 %, el suelo del tier o el valor exacto.
-- **Tier de todos los afijos**, también con Ctrl+C normal: la app lo calcula por los valores con las tablas de modificadores de PoE2, distingue prefijos y sufijos y enseña el rango del tier al pasar el ratón. Si un valor admite varias lecturas (un afijo doble como evasión + vida, o la rareza como prefijo o sufijo), el tier lleva «?» y se listan todas. En los anuncios se ve el tier que da GGG para cada afijo.
-- Totales para filtrar: resistencias (elementales, de caos y totales), atributos, vida, y prefijos o sufijos libres.
-- Filtros de base exacta, iLvl, calidad, engarces, corrompido y vendedores online.
-- **Comparación**: cada búsqueda queda guardada con lo que cambió (afijos añadidos en verde y quitados en rojo), el número de anuncios, el más barato y la mediana. Pulsa una fila para recuperar esa selección.
+### Divisas y objetos apilables
+Orbes, runas, esencias, núcleos de alma… muestran el precio de poe.ninja por unidad y de la pila entera. Con un clic, las ofertas del mercado de cambio de GGG.
 
-**Divisas y objetos apilables (orbes, runas, esencias, núcleos de alma…)**
-- Precio de poe.ninja por unidad y de la pila entera.
-- Con un clic, las ofertas del mercado de cambio de GGG.
-
-**Todo en una divisa.** Los precios en otras divisas se convierten a exaltados, divinos o caos con los tipos de cambio de poe.ninja.
-
-**Historial.** Cada objeto consultado se guarda con sus precios y se puede exportar a CSV (se abre bien en Excel).
+### Historial
+Cada objeto consultado se guarda con sus precios y se puede exportar a CSV (se abre bien en Excel).
 
 ### Ajustes (⚙)
 
@@ -119,23 +137,53 @@ Sí. Funciona como los tasadores que GGG ya tolera:
 - Usa la API pública de trade y **respeta los límites de GGG**. Sigue el recuento real del servidor, muestra cuántas búsquedas te quedan, avisa en lugar de buscar si estás cerca del límite y sirve las búsquedas idénticas desde una caché de 3 minutos.
 - En ⚙ puedes añadir un contacto al User-Agent, como pide GGG a las herramientas de terceros.
 
+**Privacidad.** No hay cuenta ni telemetría. La app solo se conecta a `pathofexile.com` (búsquedas de trade) y a `poe.ninja` (precios de divisas). Los ajustes y el historial se quedan en tu ordenador.
+
+## Preguntas frecuentes
+
+<details>
+<summary><b>La ventana no aparece encima del juego</b></summary>
+
+Pon el juego en **pantalla completa en ventana** (sin bordes). La pantalla completa exclusiva se dibuja encima de todas las ventanas. Con `Alt+Shift+P` muestras u ocultas la ventana cuando quieras.
+</details>
+
+<details>
+<summary><b>Dice que estoy cerca del límite de búsquedas</b></summary>
+
+GGG limita cuántas búsquedas puede hacer cada jugador por minuto. Los puntos junto al botón Buscar indican cuántas te quedan. Espera unos segundos, o desactiva «Buscar nada más copiar» para buscar solo cuando quieras.
+</details>
+
+<details>
+<summary><b>Un tier lleva «?»</b></summary>
+
+Con Ctrl+C normal el juego no dice qué afijo ha dado cada línea, y algunos valores encajan en más de un tier (por ejemplo, la rareza puede ser prefijo o sufijo). Pasa el ratón por el tier para ver las opciones, o copia con **Ctrl+Alt+C** para que el juego dé el tier exacto.
+</details>
+
 ## Compilar desde el código
 
 Hace falta [Node.js](https://nodejs.org) 20 o superior y [Rust](https://rustup.rs). En Linux, además, las [dependencias de sistema de Tauri](https://v2.tauri.app/start/prerequisites/).
 
 ```bash
 npm install
-npm start          # modo desarrollo
-npm run build      # instalador del sistema actual, en src-tauri/target/release/bundle/
-npm test           # pruebas unitarias (sin red)
-npm run smoke      # prueba de extremo a extremo con la app y la API reales (gasta 2-3 búsquedas)
-npm run preview    # interfaz con datos de ejemplo en el navegador, sin Tauri ni red
-npm run assets     # regenera iconos, fondo del instalador, capturas y portada (macOS + Chrome)
-npm run tiers      # actualiza la tabla de tiers (src/tiers-data.js) tras un parche del juego
+npm start           # modo desarrollo
+npm run build       # instalador del sistema actual, en src-tauri/target/release/bundle/
+npm test            # pruebas unitarias (sin red)
+npm run smoke       # prueba de extremo a extremo con la app y la API reales (gasta 2-3 búsquedas)
+npm run preview     # interfaz con datos de ejemplo en el navegador, sin Tauri ni red
+npm run assets      # regenera iconos, fondo del instalador, capturas y portada (macOS + Chrome)
+npm run tiers       # actualiza la tabla de tiers (src/tiers-data.js) tras un parche del juego
 npm run check-tiers # compara los tiers calculados con los de GGG en anuncios reales (pocas peticiones a la API)
 ```
 
-**Publicar una versión:** sube una etiqueta como `v0.4.0`. El [workflow de Release](.github/workflows/release.yml) compila los instaladores de macOS (Apple Silicon e Intel), Windows y Linux y crea un borrador de release con todos. Revísalo y pulsa Publish.
+### Versiones
+
+Cada push a `main` pasa las pruebas y lanza el [workflow Build & Release](.github/workflows/release.yml). Compila los instaladores de macOS (un `.dmg` universal), Windows y Linux y los publica en Releases como `vX.Y.Z`, la versión de `package.json`. No se publica nada si alguno de los tres sistemas no compila.
+
+- **Versión nueva:** `npm version patch` (o `minor` / `major`) sube la versión en `package.json`, `tauri.conf.json` y `Cargo.toml` y hace el commit. Después, `git push`. Se crea una release nueva con la lista de cambios.
+- **Misma versión:** un push sin subir la versión sustituye los instaladores de la release actual, así los enlaces de descarga tienen siempre la última compilación.
+- Los pushes que solo cambian archivos Markdown o `docs/` no compilan. También puedes lanzar el workflow a mano desde la pestaña Actions.
+
+### Estructura del proyecto
 
 | Ruta | Qué hace |
 |---|---|
@@ -148,8 +196,13 @@ npm run check-tiers # compara los tiers calculados con los de GGG en anuncios re
 | `src/prices.js` | Tipos de cambio de poe.ninja y conversión entre divisas |
 | `src/tiers.js`, `src/tiers-data.js` | Tier de cada afijo calculado por su valor (tabla generada con `npm run tiers` a partir de [repoe-fork](https://repoe-fork.github.io/poe2/)) |
 | `src/i18n.js` | Todos los textos de la interfaz en cada idioma |
+| `scripts/publish-release.sh` | Crea o actualiza la release de GitHub (lo usa el workflow) |
 
 **Añadir un idioma:** nueva entrada en `src/i18n.js` y su web de trade en `SITES` (`src/trade.js`). La prueba `test/i18n.test.js` avisa si falta algún texto.
+
+## Colaborar
+
+Los avisos de fallos y los pull requests son bienvenidos. Si un objeto no se reconoce o un precio parece raro, abre un issue y pega el texto que copió el juego con Ctrl+C.
 
 ## Limitaciones conocidas
 
@@ -157,6 +210,13 @@ npm run check-tiers # compara los tiers calculados con los de GGG en anuncios re
 - poe.ninja no tiene precio de todo (por ejemplo, de las gemas de linaje). En ese caso el precio queda en su divisa original.
 - Todavía no hay actualizaciones automáticas. Las versiones nuevas están en la página de Releases.
 - Los textos de cabecera en español (`Clase de objeto`, `Rareza`…) aún no se han probado con el juego real.
+
+## Créditos
+
+- Datos de la [web oficial de trade de Path of Exile](https://www.pathofexile.com/trade2).
+- Precios de divisas de [poe.ninja](https://poe.ninja).
+- Tablas de modificadores para los tiers de [repoe-fork](https://repoe-fork.github.io/poe2/).
+- Hecha con [Tauri](https://tauri.app).
 
 ## Licencia
 
