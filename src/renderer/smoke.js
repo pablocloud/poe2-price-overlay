@@ -133,6 +133,12 @@
     const texts = (sel) => $$(sel).map((n) => n.textContent).join(' ');
     check('sin anuncios iguales, muestra parecidos', !$('#similar').classList.contains('hidden') && $$('.listing .match').length > 0,
       `${$('#similar').textContent} | anuncios ${texts('.listing .match')} | afijos ${texts('.mod .seen')} ${statusText()}`);
+    // «These have at least 5 of 6»: el recuento de cada anuncio tiene que cumplirlo.
+    const need = Number(($('#similar').textContent.match(/at least (\d+) of/) || [])[1]);
+    if (need) {
+      check('cada parecido tiene los afijos que promete el aviso',
+        $$('.listing .match').every((n) => parseInt(n.textContent, 10) >= need), `mínimo ${need}`);
+    }
 
     // 5. Objeto apilable: precio de poe.ninja + mercado de cambio.
     overlay._handleItemText(ALCHEMY);

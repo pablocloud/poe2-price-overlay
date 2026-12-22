@@ -140,12 +140,19 @@
     return res.total ? { kind: 'relaxed', need, of, res } : null;
   }
 
+  // ¿Cuenta el afijo `modId` de un anuncio como el stat buscado? Igual que la web de trade: buscar
+  // "explicit.X" también encuentra los que llevan X fracturado, profanado o fabricado.
+  function sameStat(modId, statId) {
+    if (modId === statId) return true;
+    return Boolean(modId) && modId.replace(/^(fractured|desecrated|crafted)\./, 'explicit.') === statId;
+  }
+
   // Compara los afijos de un anuncio con los buscados. Para cada uno: 'yes', 'low' (lo tiene,
   // pero fuera de los límites pedidos), 'no', o null si no se puede saber (totales).
   function matchStats(mods, stats) {
     return stats.map((s) => {
       if (s.id.startsWith('pseudo.')) return null;
-      const mod = mods.find((m) => m.statId === s.id);
+      const mod = mods.find((m) => sameStat(m.statId, s.id));
       if (!mod) return 'no';
       const min = cleanNumber(s.min);
       const max = cleanNumber(s.max);

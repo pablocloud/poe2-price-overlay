@@ -111,10 +111,41 @@
         }
         if (found) {
           const pick = found.find((e) => e.local === preferLocal) || found[0];
-          return { id: pick.id, text: pick.text, negate };
+          return { id: this.searchId(pick.id), text: pick.text, negate };
         }
       }
       return null;
+    }
+
+    // Un afijo profanado o fabricado vale lo mismo que el normal. "explicit.X" los encuentra todos;
+    // "desecrated.X", solo los profanados, y el precio saldría de una parte pequeña del mercado.
+    // Los fracturados se buscan como tales: no se pueden cambiar, y eso puede dar valor al objeto.
+    searchId(id) {
+      const normal = id.replace(/^(desecrated|crafted)\./, 'explicit.');
+      return this.byId.has(normal) ? normal : id;
+    }
+
+    // ¿Es `text` una línea del stat `id`?
+    describes(text, id) {
+      const own = this.byId.get(id);
+      if (own == null) return false;
+      const key = template(text);
+      const wanted = template(own.replace(LOCAL_SUFFIX, ''));
+      return key === wanted || SWAPS.some(([from, to]) => from.test(key) && key.replace(from, to) === wanted);
+    }
+
+    // Afijos de un anuncio tal como los manda la API. A veces dos líneas llegan cruzadas (cada texto
+    // con el ID y el tier de la otra): se le devuelven a cada una los suyos.
+    uncross(mods) {
+      const from = mods.slice(); // from[i]: afijo del que la línea i toma el ID y el tier
+      const fits = (i) => this.describes(mods[i].description || '', String(from[i].hash || '').replace(/^stat\./, ''));
+      mods.forEach((mod, i) => {
+        if (fits(i)) return;
+        const j = from.findIndex((m, k) => !fits(k)
+          && this.describes(mod.description || '', String(m.hash || '').replace(/^stat\./, '')));
+        if (j >= 0) [from[i], from[j]] = [from[j], from[i]];
+      });
+      return mods.map((m, i) => (from[i] === m ? m : { ...m, hash: from[i].hash, mods: from[i].mods }));
     }
 
     // Añade a cada mod: stat {id,text}, value. Une líneas consecutivas cuando

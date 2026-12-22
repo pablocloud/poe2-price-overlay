@@ -352,7 +352,7 @@
     return { type, text, statId: m.hash ? m.hash.replace(/^stat\./, '') : null, value: modValue(text) };
   }
 
-  function simplifyListing(entry) {
+  function simplifyListing(entry, statIndex) {
     const { listing, item } = entry;
     const price = listing.price || null;
     return {
@@ -368,7 +368,7 @@
       mods: [
         ...(item.implicitMods || []).map((m) => listingMod('implicit', m)),
         ...(item.runeMods || []).map((m) => listingMod('rune', m)),
-        ...(item.explicitMods || []).map((m) => ({
+        ...statIndex.uncross(item.explicitMods || []).map((m) => ({
           ...listingMod('explicit', m),
           // Tier de cada afijo de la línea ("P2", o "P7+S2" si el juego suma dos afijos en ella).
           tier: m.mods && m.mods.length ? m.mods.map((x) => x.tier).filter(Boolean).join('+') || null : null,
@@ -391,7 +391,8 @@
       for (const entry of got) listingCache.set(`${config.lang}:${entry.id}`, entry);
     }
     if (listingCache.size > 2000) listingCache.clear();
-    return hashes.map((h) => listingCache.get(`${config.lang}:${h}`)).filter(Boolean).map(simplifyListing);
+    const { statIndex } = await dataFor(config.lang);
+    return hashes.map((h) => listingCache.get(`${config.lang}:${h}`)).filter(Boolean).map((e) => simplifyListing(e, statIndex));
   }
 
   // Más barato y mediana de los anuncios mostrados, en la divisa base si se puede.

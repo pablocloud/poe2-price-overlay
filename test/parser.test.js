@@ -103,6 +103,29 @@ Item Level: 20
   assert.equal(resolveBaseType(item, ['Vest', 'Leather Vest']), 'Leather Vest');
 });
 
+test('los afijos profanados y fabricados se buscan como normales; los fracturados, como tales', () => {
+  const item = parseItem(`Item Class: Rings
+Rarity: Rare
+X
+Ruby Ring
+--------
+Item Level: 80
+--------
++100 to maximum Life (crafted)
+16% increased Rarity of Items found (desecrated)
++40% to Fire Resistance (fractured)
++30% to Cold Resistance
+`);
+  const mods = stats.matchItem(item, 'accessory.ring');
+  assert.deepEqual(mods.map((m) => [m.type, m.stat.id]), [
+    ['crafted', 'explicit.stat_3299347043'], ['desecrated', 'explicit.stat_3917489142'],
+    ['fractured', 'fractured.stat_3372524247'], ['explicit', 'explicit.stat_4220027924'],
+  ]);
+  // Si GGG añade alguno que solo exista como profanado, se busca así.
+  const only = new StatIndex([{ entries: [{ id: 'desecrated.stat_1', type: 'desecrated', text: '#% to Abyss' }] }]);
+  assert.equal(only.matchText('+5% to Abyss', 'desecrated').id, 'desecrated.stat_1');
+});
+
 test('construye la consulta de trade', () => {
   const body = buildQuery({
     item: { rarity: 'rare', baseType: 'Hunter Hood', category: 'armour.helmet' },
