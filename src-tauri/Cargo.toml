@@ -39,4 +39,12 @@ strip = true
 # macOS: mostrar la ventana sin quitar el foco al juego y por encima de la pantalla completa.
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "0.6"
-objc2-app-kit = { version = "0.3", features = ["NSWindow", "NSResponder"] }
+objc2-app-kit = { version = "0.3", features = ["NSWindow", "NSResponder", "NSEvent", "block2"] }
+block2 = "0.6"
+
+# Clics fuera de la ventana (dismiss.rs).
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_UI_Input_KeyboardAndMouse"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+x11rb = "0.13"

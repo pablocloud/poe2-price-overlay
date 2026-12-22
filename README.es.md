@@ -87,7 +87,8 @@ AppImage: `chmod +x POE2-Price-Overlay-Linux.AppImage` y ejecútala. La ventana 
 | `Ctrl+Alt+C` en el juego | Lo mismo, con los tiers exactos que da el juego |
 | `Alt+Shift+P` | Muestra u oculta la ventana |
 | `Alt+Shift+Y` | Abre el [mercado](#mercado-en-el-navegador) en el navegador |
-| `Enter` / `Esc` | Buscar / ocultar |
+| `Enter` | Buscar |
+| `Esc` o un clic en el juego | Oculta la ventana, salvo que la hayas fijado |
 
 ## Qué hace
 

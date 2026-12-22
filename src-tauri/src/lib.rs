@@ -2,6 +2,7 @@
 //! y vigilancia del portapapeles. La lógica de precios vive en JavaScript
 //! (src/renderer/backend.js) y se comunica con esto mediante comandos y eventos.
 
+mod dismiss;
 mod remote;
 
 use std::net::Ipv4Addr;
@@ -65,6 +66,10 @@ struct Shared {
     prefs: Mutex<Prefs>,
     /// La ventana se oculta al perder el foco solo si llegó a tenerlo.
     had_focus: AtomicBool,
+    /// La ventana está a la vista (en Linux, `is_visible` tarda en enterarse).
+    shown: AtomicBool,
+    /// Esc o un clic fuera la cierran aunque el foco lo tenga el juego (dismiss.rs).
+    dismiss_armed: AtomicBool,
     /// Modo prueba (POE2_OVERLAY_SMOKE): carpeta de datos aparte, sin instancia única
     /// y con registro por la terminal. "1" ejecuta la prueba de extremo a extremo
     /// (sin portapapeles); "watch" vigila el portapapeles como en uso normal.
@@ -109,6 +114,8 @@ fn show_overlay_main(app: &AppHandle, focus: bool) {
     } else if !visible {
         show_without_focus(&win);
     }
+    app.state::<Shared>().shown.store(true, Ordering::SeqCst);
+    dismiss::sync(app);
     if app.state::<Shared>().smoke {
         let pos = win.outer_position().map(|p| (p.x, p.y)).unwrap_or_default();
         eprintln!(
@@ -121,10 +128,13 @@ fn show_overlay_main(app: &AppHandle, focus: bool) {
 }
 
 fn hide_overlay_now(app: &AppHandle) {
-    app.state::<Shared>().had_focus.store(false, Ordering::SeqCst);
+    let shared = app.state::<Shared>();
+    shared.had_focus.store(false, Ordering::SeqCst);
+    shared.shown.store(false, Ordering::SeqCst);
     if let Some(win) = app.get_webview_window(MAIN) {
         let _ = win.hide();
     }
+    dismiss::sync(app);
 }
 
 fn toggle_overlay(app: &AppHandle) {
@@ -251,7 +261,10 @@ fn create_window(app: &AppHandle) -> tauri::Result<WebviewWindow> {
     win.on_window_event(move |event| {
         let shared = handle.state::<Shared>();
         match event {
-            WindowEvent::Focused(true) => shared.had_focus.store(true, Ordering::SeqCst),
+            WindowEvent::Focused(true) => {
+                shared.had_focus.store(true, Ordering::SeqCst);
+                dismiss::sync(&handle);
+            }
             WindowEvent::Focused(false) => {
                 if shared.had_focus.load(Ordering::SeqCst) && prefs(&handle).hide_on_blur {
                     hide_overlay_now(&handle);
@@ -397,6 +410,7 @@ fn app_info(app: AppHandle, shared: State<Shared>) -> AppInfo {
 fn set_prefs(app: AppHandle, shared: State<Shared>, prefs: Prefs) {
     let apply_size = prefs.bounds;
     *shared.prefs.lock().unwrap() = prefs;
+    dismiss::sync(&app);
     // El tamaño guardado se aplica ya (la posición, al mostrarla).
     if let (Some(b), Some(win)) = (apply_size, app.get_webview_window(MAIN)) {
         if !win.is_visible().unwrap_or(false) {
@@ -579,7 +593,14 @@ pub fn run() {
         builder = builder.plugin(tauri_plugin_single_instance::init(|app, _, _| show_overlay(app, true)));
     }
     builder
-        .manage(Shared { prefs: Mutex::new(Prefs::default()), had_focus: AtomicBool::new(false), smoke, smoke_script })
+        .manage(Shared {
+            prefs: Mutex::new(Prefs::default()),
+            had_focus: AtomicBool::new(false),
+            shown: AtomicBool::new(false),
+            dismiss_armed: AtomicBool::new(false),
+            smoke,
+            smoke_script,
+        })
         .plugin(tauri_plugin_http::init())
         .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_dialog::init())
@@ -594,6 +615,8 @@ pub fn run() {
                     if event.state() == ShortcutState::Pressed {
                         if *shortcut == market_shortcut() {
                             ask_market(app);
+                        } else if *shortcut == dismiss::escape_shortcut() {
+                            dismiss::dismiss(app);
                         } else {
                             toggle_overlay(app);
                         }
@@ -637,6 +660,7 @@ pub fn run() {
                 // Visible (sin quitar el foco): macOS frena los temporizadores de las ventanas ocultas.
                 show_overlay(&handle, false);
             } else {
+                dismiss::watch_clicks(&handle);
                 start_clipboard_watcher(handle);
             }
             Ok(())

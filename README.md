@@ -87,7 +87,8 @@ AppImage: `chmod +x POE2-Price-Overlay-Linux.AppImage` and run it. The always-on
 | `Ctrl+Alt+C` in game | Same, with the exact tiers given by the game |
 | `Alt+Shift+P` | Show or hide the window |
 | `Alt+Shift+Y` | Open the [market](#market-in-your-browser) in the browser |
-| `Enter` / `Esc` | Search / hide |
+| `Enter` | Search |
+| `Esc` or a click in the game | Hide the window, unless you pinned it |
 
 ## Features
 
