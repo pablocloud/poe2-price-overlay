@@ -22,6 +22,7 @@
 **POE2 Price Overlay** es un tasador pequeño y rápido para **Path of Exile 2**. Pasas el ratón por un objeto en el juego, pulsas **Ctrl+C** y junto al cursor aparece una ventana con el precio más barato y la mediana de la web oficial de trade. Quita un afijo y verás cuánto vale de verdad.
 
 - ⚡ **Al instante**: el precio aparece nada más copiar el objeto, con el tier de cada afijo.
+- 🛒 **Lo que puedes comprar ahora**: busca a la vez compra instantánea y trato en persona con vendedores conectados.
 - 🪶 **Ligera**: un instalador pequeño, hecho con [Tauri](https://tauri.app), que usa el navegador del sistema en vez de llevar uno dentro.
 - 🧭 **No estorba**: siempre encima, no le quita el foco al juego y te devuelve el portapapeles después de leer el objeto.
 - 🌍 **En español e inglés**: toda la interfaz, los afijos y los anuncios. El idioma del juego se detecta solo.
@@ -90,6 +91,8 @@ AppImage: `chmod +x POE2-Price-Overlay-Linux.AppImage` y ejecútala. La ventana 
 ### El precio, a la vista
 Una tarjeta muestra el anuncio más barato y la mediana de los 10 más baratos, el número de anuncios (con un punto de color según la liquidez) y una franja con el reparto de esos 10 precios, para que un anuncio tirado de precio no te engañe. Los precios en otras divisas se convierten a exaltados, divinos o caos con los tipos de cambio de poe.ninja.
 
+Los precios salen de lo que puedes comprar ahora: anuncios de **compra instantánea** (aunque el vendedor no esté) y de trato **en persona** con vendedores conectados. **Ver en la web** abre esa misma búsqueda en la web oficial de trade, donde empiezas la compra.
+
 ### Tier de todos los afijos
 También con Ctrl+C normal, la app calcula el tier de cada afijo por su valor con las tablas de modificadores de PoE2, distingue prefijos y sufijos y enseña el rango del tier al pasar el ratón.
 
@@ -105,13 +108,13 @@ En los anuncios se ve el tier que da GGG para cada afijo, también en las línea
 - Cada afijo tiene su casilla y un mínimo editable. El mínimo por defecto puede ser el valor −10 %, el suelo del tier o el valor exacto.
 - Botones rápidos para marcar todos, ninguno, solo prefijos o solo sufijos.
 - Totales para filtrar: resistencias (elementales, de caos y totales), atributos, vida, y prefijos o sufijos libres.
-- Filtros de base exacta, iLvl, calidad, engarces, corrompido y vendedores online.
+- Filtros de base exacta, iLvl, calidad, engarces y corrompido. Desmarca «Comprables ahora» para incluir los anuncios en persona de vendedores desconectados.
 - Cada búsqueda queda guardada con lo que cambió (afijos añadidos en verde y quitados en rojo), el número de anuncios, el más barato y la mediana. Pulsa una fila para recuperar esa selección.
 - Si nadie vende uno con todos los afijos, la app busca los más parecidos (los que comparten más afijos). Cada anuncio indica cuántos tiene, y cada afijo en cuántos anuncios aparece, para que sepas cuál quitar.
 
 <table>
 <tr>
-<td width="50%"><img src="docs/screenshots/similar-es.png" alt="Objetos parecidos cuando nadie vende uno igual"></td>
+<td width="50%"><img src="docs/screenshots/similar-es.png" alt="Objetos parecidos cuando nadie vende uno igual"><br><br><img src="docs/screenshots/compare-es.png" alt="Comparación de búsquedas"></td>
 <td width="50%"><img src="docs/screenshots/history-es.png" alt="Historial de objetos consultados"><br><br><img src="docs/screenshots/settings-es.png" alt="Ajustes"></td>
 </tr>
 </table>
@@ -140,11 +143,13 @@ Cada objeto consultado se guarda con sus precios y se puede exportar a CSV (se a
 
 ## ¿Está permitido?
 
-Sí. Funciona como los tasadores que GGG ya tolera:
-- Solo lee el texto que el propio juego copia al pulsar Ctrl+C. No lee la memoria del juego, no inyecta código y no modifica el cliente.
-- No envía pulsaciones ni acciones al juego.
-- Usa la API pública de trade y **respeta los límites de GGG**. Sigue el recuento real del servidor, muestra cuántas búsquedas te quedan, avisa en lugar de buscar si estás cerca del límite y sirve las búsquedas idénticas desde una caché de 3 minutos.
+GGG no ha revisado ni aprobado esta app. Está hecha para no tocar el juego ni cargar los servidores de GGG:
+- Vigila el portapapeles y solo usa el texto que el juego copia al pulsar Ctrl+C. No lee la memoria del juego, no inyecta código y no modifica el cliente.
+- No envía pulsaciones ni acciones al juego, y no compra nada: cada intercambio lo completas tú.
+- Usa la misma API que la web oficial de trade, que GGG no documenta para herramientas de terceros, y **respeta los límites de GGG**. Sigue el recuento real del servidor, muestra cuántas búsquedas te quedan, avisa en lugar de buscar si estás cerca del límite y sirve las búsquedas idénticas desde una caché de 3 minutos.
 - En ⚙ puedes añadir un contacto al User-Agent, como pide GGG a las herramientas de terceros.
+
+GGG puede cambiar sus normas o esa API en cualquier momento. Si tienes dudas, lee sus [normas para desarrolladores](https://www.pathofexile.com/developer/docs).
 
 **Privacidad.** No hay cuenta ni telemetría. La app solo se conecta a `pathofexile.com` (búsquedas de trade), a `poe.ninja` (precios de divisas) y a `github.com` (para buscar actualizaciones). Los ajustes y el historial se quedan en tu ordenador.
 

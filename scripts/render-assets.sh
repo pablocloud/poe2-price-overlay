@@ -47,6 +47,7 @@ page() { echo "http://127.0.0.1:$PORT/renderer/index.html?$1"; }
 shoot docs/screenshots/welcome.png 500,640 "$(page 'view=empty&lang=en')"
 shoot docs/screenshots/item.png 500,690 "$(page 'view=item&lang=en')"
 shoot docs/screenshots/compare.png 500,850 "$(page 'view=compare&lang=en')"
+shoot docs/screenshots/compare-es.png 500,850 "$(page 'view=compare&lang=es')"
 shoot docs/screenshots/similar.png 500,690 "$(page 'view=similar&lang=en')"
 shoot docs/screenshots/similar-es.png 500,690 "$(page 'view=similar&lang=es')"
 shoot docs/screenshots/currency.png 500,380 "$(page 'view=stack&lang=en')"

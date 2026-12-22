@@ -22,6 +22,7 @@
 **POE2 Price Overlay** is a small, fast price checker for **Path of Exile 2**. Hover an item in the game, press **Ctrl+C**, and a window shows up next to your cursor with the cheapest and median price on the official trade site. Untick an affix to see how much it is really worth.
 
 - ⚡ **Instant**: the price appears as soon as you copy the item, with the tier of every affix.
+- 🛒 **What you can buy now**: it searches instant buyout and in-person trades with online sellers at the same time.
 - 🪶 **Tiny**: a small installer built with [Tauri](https://tauri.app). It uses your system's web view instead of bundling a whole browser.
 - 🧭 **Stays out of your way**: always on top, it does not steal focus from the game, and your clipboard is restored after reading the item.
 - 🌍 **English and Spanish**: the whole UI, the affixes and the listings. The game language is detected automatically.
@@ -90,6 +91,8 @@ AppImage: `chmod +x POE2-Price-Overlay-Linux.AppImage` and run it. The always-on
 ### The price, front and centre
 A card shows the cheapest listing and the median of the 10 cheapest, the number of listings (with a coloured dot for liquidity) and a strip with how those 10 prices are spread out, so one lowball listing does not fool you. Prices listed in other currencies are converted to exalted, divine or chaos orbs with poe.ninja rates.
 
+Prices come from what you can buy right now: **instant buyout** listings (the seller can be offline) plus **in-person** trades with sellers who are online. **Website** opens the same search on the official trade site, where you start the purchase.
+
 ### Tiers for every affix
 Even with a plain Ctrl+C, the app works out each affix's tier from its value with the PoE2 mod tables, tells prefixes from suffixes and shows the tier range on hover.
 
@@ -105,7 +108,7 @@ Listings show GGG's own tier for each affix, merged lines included (`P7+S2`). Im
 - Every affix comes with a checkbox and an editable minimum. The default minimum can be the value −10 %, the tier floor or the exact value.
 - Quick buttons select all affixes, none, only prefixes or only suffixes.
 - Pseudo totals you can filter on: elemental, chaos and total resistances, attributes, life, and empty prefixes or suffixes.
-- Filters for exact base, item level, quality, sockets, corrupted state and online sellers.
+- Filters for exact base, item level, quality, sockets and corrupted state. Untick “Buyable now” to include in-person listings from offline sellers.
 - Each search is kept with what changed (affixes added in green, removed in red), the number of listings, the cheapest and the median. Click a row to bring that selection back.
 - If nobody sells one with every affix, the app looks for the closest matches (as many affixes in common as possible). Each listing shows how many it has, and each affix how many of the listings carry it, so you know which one to untick.
 
@@ -140,11 +143,13 @@ Every item you check is saved with its prices, and you can export it to CSV (it 
 
 ## Is it allowed?
 
-Yes. It works like the price checkers GGG already tolerates:
-- It only reads the text the game itself puts in the clipboard when you press Ctrl+C. It does not read game memory, inject code or modify the client.
-- It never sends keystrokes or actions to the game.
-- It uses the public trade API and **respects GGG's rate limits**. It follows the server's real counters, shows how many searches you have left, warns you instead of searching when you are close to the limit, and serves identical searches from a 3-minute cache.
+GGG has not reviewed or approved this app. It is built to stay out of the game and go easy on GGG's servers:
+- It watches the clipboard and only uses the text the game puts there when you press Ctrl+C. It does not read game memory, inject code or modify the client.
+- It never sends keystrokes or actions to the game, and it does not buy anything: you complete every trade yourself.
+- It uses the same API as the official trade site, which GGG does not document for third-party tools, and **respects GGG's rate limits**. It follows the server's real counters, shows how many searches you have left, warns you instead of searching when you are close to the limit, and serves identical searches from a 3-minute cache.
 - In ⚙ you can add a contact to the User-Agent, as GGG asks of third-party tools.
+
+GGG can change its rules or that API at any time. If in doubt, read its [developer guidelines](https://www.pathofexile.com/developer/docs).
 
 **Privacy.** There is no account and no telemetry. The app only connects to `pathofexile.com` (trade search), `poe.ninja` (currency prices) and `github.com` (to check for updates). Settings and history stay on your computer.
 

@@ -64,7 +64,7 @@
   let n = 0;
   const handlers = [];
   const updateHandlers = [];
-  const UPDATE = { version: '0.6.0', current: '0.5.0', notes: [
+  const UPDATE = { version: '1.1.0', current: '1.0.0', notes: [
     T('Actualizaciones automáticas con aviso', 'Automatic updates with a notice'),
     T('Tier de todos los afijos con Ctrl+C normal', 'Tiers for every affix with a plain Ctrl+C'),
     T('Precio de la pila entera en divisas', 'Whole-stack price for currency'),
@@ -97,7 +97,7 @@
       return { total: 6, url: '#', offers: [[0.08, 'chaos', 1.21, 812], [0.09, 'chaos', 1.36, 300], [1.25, 'exalted', 1.25, 120], [0.1, 'chaos', 1.51, 2400]].map(([per, currency, perBase, stock], i) => ({ per, currency, perBase, stock, account: people[i], indexed: new Date(Date.now() - i * 900e3).toISOString() })) };
     },
     async getHistory() { return HISTORY; }, async clearHistory() { return []; }, async exportHistory() { return null; },
-    async getConfig() { return { version: '0.5.0', lang: L, league: 'Standard', leagues: ['Standard', 'Hardcore'], baseCurrency: 'exalted', position: 'cursor', autoSearch: true, focusOnShow: false, restoreClipboard: true, autoUpdate: true, contact: '', hotkey: 'Alt+Shift+P', langs: [{ id: 'en', label: 'English' }, { id: 'es', label: 'Español' }], currencies: Object.entries(names).map(([id, label]) => ({ id, label })), budget: 5 }; },
+    async getConfig() { return { version: '1.0.0', lang: L, league: 'Conquerors of Wraeclast', leagues: ['Conquerors of Wraeclast', 'HC Conquerors of Wraeclast', 'Standard', 'Hardcore'], baseCurrency: 'exalted', position: 'cursor', autoSearch: true, focusOnShow: false, restoreClipboard: true, autoUpdate: true, contact: '', hotkey: 'Alt+Shift+P', langs: [{ id: 'en', label: 'English' }, { id: 'es', label: 'Español' }], currencies: Object.entries(names).map(([id, label]) => ({ id, label })), budget: 5 }; },
     async setConfig(p) { return p; }, hide() {}, pin() {}, quit() {}, openUrl() {},
   };
   const stack = { kind: 'stack', id: 's', lang: L, gameLang: 'en', currencyNames: names, baseCurrency: 'exalted',
