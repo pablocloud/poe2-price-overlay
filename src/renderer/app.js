@@ -409,7 +409,7 @@ function renderSimilar() {
 function renderFiltersSummary() {
   const parts = [];
   if ($('useBase').checked && state.item.baseType) parts.push(state.item.baseType);
-  if ($('online').checked) parts.push(tr('opt.online'));
+  if ($('buyable').checked) parts.push(tr('opt.buyable'));
   if ($('useIlvl').checked) parts.push(`iLvl ≥ ${$('ilvl').value}`);
   if ($('useQuality').checked) parts.push(`${tr('opt.quality')} ${$('quality').value}`);
   if ($('useSockets').checked) parts.push(`${tr('opt.sockets')} ${$('sockets').value}`);
@@ -507,12 +507,12 @@ function currentSpec() {
     qualityMin: $('useQuality').checked ? $('quality').value : null,
     socketsMin: $('useSockets').checked ? $('sockets').value : null,
     corrupted: $('corrupted').value,
-    onlineOnly: $('online').checked,
+    buyableOnly: $('buyable').checked,
     stats: state.rows.filter((r) => r.enabled && r.statId).map((r) => ({ id: r.statId, min: r.min, max: r.max })),
   };
 }
 
-const OPTION_IDS = ['useBase', 'useIlvl', 'ilvl', 'useQuality', 'quality', 'useSockets', 'sockets', 'corrupted', 'online'];
+const OPTION_IDS = ['useBase', 'useIlvl', 'ilvl', 'useQuality', 'quality', 'useSockets', 'sockets', 'corrupted', 'buyable'];
 
 function snapshot() {
   const opts = {};

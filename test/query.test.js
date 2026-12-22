@@ -16,6 +16,13 @@ test('por defecto se exigen todos los afijos; con atLeast, solo N', () => {
   assert.equal(group.filters.length, 3);
 });
 
+test('por defecto busca compra instantánea y trato en persona a la vez', () => {
+  const status = (extra) => buildQuery({ ...spec(1), ...extra }).query.status.option;
+  assert.equal(status(), 'available');
+  assert.equal(status({ buyableOnly: true }), 'available');
+  assert.equal(status({ buyableOnly: false }), 'any');
+});
+
 test('encuentra el mayor número de afijos con anuncios en pocas peticiones', async () => {
   for (let n = 2; n <= 7; n++) {
     for (let max = 1; max < n; max++) {

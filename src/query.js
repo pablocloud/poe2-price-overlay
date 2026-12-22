@@ -48,7 +48,8 @@
   /**
    * spec = {
    *   item: {rarity, name, baseType, category, itemLevel, corrupted},
-   *   useBase: bool, ilvlMin: number|null, onlineOnly: bool,
+   *   useBase: bool, ilvlMin: number|null,
+   *   buyableOnly: bool,        // por defecto, solo lo que se puede comprar ahora
    *   stats: [{id, min, max}],   // solo los activados
    *   atLeast: number|undefined, // basta con que coincidan N de esos stats (por defecto, todos)
    * }
@@ -56,7 +57,9 @@
   function buildQuery(spec) {
     const { item } = spec;
     const query = {
-      status: { option: spec.onlineOnly === false ? 'any' : 'online' },
+      // 'available': compra instantánea (aunque el vendedor no esté) y trato en persona con el
+      // vendedor conectado. 'online' sería solo lo segundo; 'any' añade vendedores desconectados.
+      status: { option: spec.buyableOnly === false ? 'any' : 'available' },
       stats: [{ type: 'and', filters: [] }],
       filters: {},
     };

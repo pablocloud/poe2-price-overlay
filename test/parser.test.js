@@ -106,7 +106,7 @@ Item Level: 20
 test('construye la consulta de trade', () => {
   const body = buildQuery({
     item: { rarity: 'rare', baseType: 'Hunter Hood', category: 'armour.helmet' },
-    useBase: false, ilvlMin: 75, onlineOnly: true,
+    useBase: false, ilvlMin: 75,
     stats: [{ id: 'explicit.stat_3299347043', min: '74', max: '' }],
   });
   assert.deepEqual(body.query.filters.type_filters.filters, {
