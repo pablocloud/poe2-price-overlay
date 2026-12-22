@@ -25,6 +25,7 @@
 - 🛒 **What you can buy now**: it searches instant buyout and in-person trades with online sellers at the same time.
 - 🪶 **Tiny**: a small installer built with [Tauri](https://tauri.app). It uses your system's web view instead of bundling a whole browser.
 - 🧭 **Stays out of your way**: always on top, it does not steal focus from the game, and your clipboard is restored after reading the item.
+- 📱 **Second screen**: open it on your phone over Wi-Fi and every item you copy shows up there too, with nothing to install.
 - 🌍 **English and Spanish**: the whole UI, the affixes and the listings. The game language is detected automatically.
 - 🔄 **Updates itself**: when a new version is out, it tells you what changed and installs it with one click.
 - 🔒 **Private**: no account, no ads, no telemetry. It only talks to the official trade site, poe.ninja and GitHub (for updates).
@@ -119,6 +120,23 @@ Listings show GGG's own tier for each affix, merged lines included (`P7+S2`). Im
 </tr>
 </table>
 
+### Second screen on your phone
+See the price on your phone or tablet while you play. In ⚙ turn on **See the items on your phone** and scan the QR code with the camera. There is nothing to install: it opens in the phone's browser.
+
+- Every item you copy on the PC with Ctrl+C shows up on the phone, with its price.
+- You can also tick affixes, change the minimums and search from the phone, without touching the game.
+- **Do not open this window while a phone is connected** keeps the game free of windows. If the phone locks or disconnects, the window comes back.
+- The phone and the PC must be on the same Wi-Fi, and the app must be open on the PC. Add the page to your home screen to open it like an app.
+
+It is off by default. While it is on, the PC accepts connections from your local network only, and only with the secret code in the QR. **Change the code** locks out the phones that had it. The phone can check items, prices and history, but it cannot change your settings or delete anything. The connection is not encrypted (plain HTTP), so use it on a network you trust.
+
+<table>
+<tr>
+<td width="45%"><img src="docs/screenshots/phone.png" alt="The same item on a phone"></td>
+<td width="55%"><img src="docs/screenshots/second-screen.png" alt="QR code in the settings to connect the phone"></td>
+</tr>
+</table>
+
 ### Currency and stackables
 Orbs, runes, essences, soul cores… show the poe.ninja price per unit and for the whole stack. One click shows live offers from GGG's currency exchange.
 
@@ -139,6 +157,8 @@ Every item you check is saved with its prices, and you can export it to CSV (it 
 | Search as soon as an item is copied | On | Turn it off to search only when you press Search |
 | Take focus from the game | Off | The window appears without stealing focus and takes it when you click it |
 | Restore the clipboard | On | After reading the item, the clipboard gets back what it had before |
+| See the items on your phone | Off | Second screen: shows a QR code to open the app on your phone |
+| Do not open this window while a phone is connected | Off | Items only show up on the phone |
 | Check for updates automatically | On | At start and every 6 hours. “Check now” does it by hand |
 
 ## Is it allowed?
@@ -151,7 +171,7 @@ GGG has not reviewed or approved this app. It is built to stay out of the game a
 
 GGG can change its rules or that API at any time. If in doubt, read its [developer guidelines](https://www.pathofexile.com/developer/docs).
 
-**Privacy.** There is no account and no telemetry. The app only connects to `pathofexile.com` (trade search), `poe.ninja` (currency prices) and `github.com` (to check for updates). Settings and history stay on your computer.
+**Privacy.** There is no account and no telemetry. The app only connects to `pathofexile.com` (trade search), `poe.ninja` (currency prices) and `github.com` (to check for updates). Settings and history stay on your computer. If you turn on the second screen, your phone gets the items and the history straight from the PC over your own network, without going through any server.
 
 ## FAQ
 
@@ -173,6 +193,18 @@ GGG limits how many searches each player can make per minute. The dots next to t
 With a plain Ctrl+C the game does not say which affix produced a line, and some values fit more than one tier (for example, rarity can be a prefix or a suffix). Hover the tier to see the options, or copy with **Ctrl+Alt+C** to get the exact tier from the game.
 </details>
 
+<details>
+<summary><b>The phone does not connect</b></summary>
+
+Check that the phone is on the same Wi-Fi as the PC (not on mobile data or a guest network) and that the app is open. If Windows or macOS asks whether to let the app accept connections, allow it on private networks. If the PC has several networks, choose another address under the QR code. A VPN on either device can also block the connection.
+</details>
+
+<details>
+<summary><b>The phone screen turns off</b></summary>
+
+Browsers only let a page keep the screen on over HTTPS, and a local address does not have it. Raise the auto-lock time in the phone's settings while you play. When you unlock it, it reconnects on its own and shows the last item.
+</details>
+
 ## Build from source
 
 You need [Node.js](https://nodejs.org) 20+ and [Rust](https://rustup.rs). On Linux you also need [Tauri's system dependencies](https://v2.tauri.app/start/prerequisites/).
@@ -183,6 +215,7 @@ npm start           # run in development mode
 npm run build       # installer for the current system, in src-tauri/target/release/bundle/
 npm test            # unit tests (no network)
 npm run smoke       # end-to-end test with the real app and API (uses about 5 searches)
+npm run smoke:phone # same for the second screen (1 search). Add -- --manual to try it with a real phone
 npm run preview     # UI with sample data in the browser, no Tauri or network needed
 npm run try         # copies a sample item to try the running app without the game
 npm run assets      # regenerate icons, installer background, screenshots and banner (macOS + Chrome)
@@ -209,8 +242,10 @@ Every push to `main` runs the tests and the [Build & Release workflow](.github/w
 | Path | What it does |
 |---|---|
 | `src-tauri/src/lib.rs` | Native side (Rust): overlay window, clipboard, shortcut, tray and positioning |
+| `src-tauri/src/remote.rs` | Second screen: small web server for the local network, with the secret code in the address |
 | `src-tauri/capabilities/` | What the window may do: only the trade sites, poe.ninja and its own data folder |
-| `src/renderer/` | Interface (`app.js`), app logic (`backend.js`) and styles |
+| `src/renderer/` | Interface (`app.js`), app logic (`backend.js` on the PC, `phone.js` on the phone) and styles |
+| `src/remote.js` | What the phone can ask the PC for, and its connection |
 | `src/parser.js` | Turns the copied text into an item (header, properties, affixes and tier ranges) |
 | `src/stats.js` | Matches each line with its trade stat ID and computes totals and free affixes |
 | `src/query.js`, `src/trade.js` | Search queries and the trade API client with its rate limiter |

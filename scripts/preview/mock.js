@@ -1,5 +1,5 @@
 // Datos de ejemplo para la vista previa (npm run preview) y las capturas del README.
-// ?view=empty|item|similar|compare|stack|history|update  &lang=en|es  &settings=1  &progress=0.42
+// ?view=empty|item|similar|compare|stack|history|update  &lang=en|es  &settings=1|phone  &phone=1  &progress=0.42
 (function () {
   const q = new URLSearchParams(location.search);
   const view = q.get('view') || 'item';
@@ -61,6 +61,9 @@
     { time: ago(95), name: 'Expert Shortbow', base: '', category: T('Arco', 'Bow'), rarity: 'magic', cat: 'weapon.bow', listings: 57, cheapest: 2, median: 4, currency: 'exalted' },
     { time: ago(180), name: 'Ultimate Life Flask', base: '', category: T('Frasco de vida', 'Life Flask'), rarity: 'normal', cat: 'flask.life', listings: 1200, cheapest: 1, median: 1, currency: 'exalted' },
   ];
+  // Código QR de http://192.168.1.50:41780/muestra2345678ab/ (en la app lo genera Rust).
+  const QR = { size: 33, cells: BigInt('0x3fc31997f82a4baa0dd024e976ebb8b8bb751e855d827573a0ff55555fc022a0000bde2d4da057cdbce7585c5b757088ce48dd1d964375047f9447103c223b193cfbb5756227819e570ebd57d3cf3ef4baed7e848da60bd927599c59b0f6c1ea58a436fa74427f200de2c8a7f2c3fd5a0b990a2d75cfd7f3ba891f02dd2f58cde0ad665bffccd3520').toString(2).slice(1) };
+  let remote = q.get('settings') === 'phone';
   let n = 0;
   const handlers = [];
   const updateHandlers = [];
@@ -70,6 +73,12 @@
     T('Precio de la pila entera en divisas', 'Whole-stack price for currency'),
   ].map((l) => `- ${l}`).join('\n') };
   window.overlay = {
+    _info: () => ({ phone: q.get('phone') === '1' }),
+    onState: (cb) => setTimeout(() => cb(q.get('state') || 'on'), 50),
+    async remoteInfo() {
+      return remote ? { on: true, phones: 1, links: [{ address: '192.168.1.50', url: 'http://192.168.1.50:41780/muestra2345678ab/', qr: QR }] } : { on: false };
+    },
+    async newRemoteCode() {},
     onItem: (cb) => handlers.push(cb), onLoading() {}, onError() {},
     onUpdate: (cb) => updateHandlers.push(cb),
     async checkUpdate() { await new Promise((r) => setTimeout(r, 300)); return UPDATE; },
@@ -97,8 +106,8 @@
       return { total: 6, url: '#', offers: [[0.08, 'chaos', 1.21, 812], [0.09, 'chaos', 1.36, 300], [1.25, 'exalted', 1.25, 120], [0.1, 'chaos', 1.51, 2400]].map(([per, currency, perBase, stock], i) => ({ per, currency, perBase, stock, account: people[i], indexed: new Date(Date.now() - i * 900e3).toISOString() })) };
     },
     async getHistory() { return HISTORY; }, async clearHistory() { return []; }, async exportHistory() { return null; },
-    async getConfig() { return { version: '1.0.0', lang: L, league: 'Conquerors of Wraeclast', leagues: ['Conquerors of Wraeclast', 'HC Conquerors of Wraeclast', 'Standard', 'Hardcore'], baseCurrency: 'exalted', position: 'cursor', autoSearch: true, focusOnShow: false, restoreClipboard: true, autoUpdate: true, contact: '', hotkey: 'Alt+Shift+P', langs: [{ id: 'en', label: 'English' }, { id: 'es', label: 'Español' }], currencies: Object.entries(names).map(([id, label]) => ({ id, label })), budget: 5 }; },
-    async setConfig(p) { return p; }, hide() {}, pin() {}, quit() {}, openUrl() {},
+    async getConfig() { return { version: '1.0.0', lang: L, league: 'Conquerors of Wraeclast', leagues: ['Conquerors of Wraeclast', 'HC Conquerors of Wraeclast', 'Standard', 'Hardcore'], baseCurrency: 'exalted', position: 'cursor', autoSearch: true, focusOnShow: false, restoreClipboard: true, autoUpdate: true, remote, phoneOnly: false, contact: '', hotkey: 'Alt+Shift+P', langs: [{ id: 'en', label: 'English' }, { id: 'es', label: 'Español' }], currencies: Object.entries(names).map(([id, label]) => ({ id, label })), budget: 5 }; },
+    async setConfig(p) { if ('remote' in p) remote = p.remote; return p; }, hide() {}, pin() {}, quit() {}, openUrl() {},
   };
   const stack = { kind: 'stack', id: 's', lang: L, gameLang: 'en', currencyNames: names, baseCurrency: 'exalted',
     item: { staticId: 'alch', name: T('Orbe de alquimia', 'Orb of Alchemy'), categoryLabel: T('Objetos monetarios apilables', 'Stackable Currency'), stackSize: 20 }, ninja: { unit: { exalted: 1.32, divine: 0.029, chaos: 0.087 }, total: 26.4 } };
@@ -106,6 +115,7 @@
   window.__mockStack = () => handlers.forEach((h) => h(stack));
   setTimeout(async () => {
     if (q.get('settings')) document.getElementById('settingsBtn').click();
+    if (q.get('settings') === 'phone') setTimeout(() => document.getElementById('remotePanel').scrollIntoView({ block: 'center' }), 100);
     if (view === 'update') {
       window.__mockItem();
       updateHandlers.forEach((h) => h(UPDATE));

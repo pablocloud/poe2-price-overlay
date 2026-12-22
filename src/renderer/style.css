@@ -448,6 +448,20 @@ h2 .ico { color: var(--gold); }
 .group .row select { min-width: 150px; max-width: 60%; }
 .group input[type=text] { margin: 0 12px 12px; }
 
+/* ---- Segunda pantalla: código QR en Ajustes ---- */
+.remote { display: flex; gap: 14px; align-items: flex-start; padding: 8px 12px 12px; border-top: 1px solid var(--line); }
+.qr { flex: none; width: 148px; height: 148px; border-radius: 10px; overflow: hidden; background: #fff; }
+.qr:empty { display: none; }
+.qr svg { display: block; width: 100%; height: 100%; fill: #000; }
+.remote-info { display: grid; gap: 7px; justify-items: start; min-width: 0; flex: 1; }
+.remote-info .hint { margin: 0; }
+.remote-status { display: flex; align-items: center; gap: 7px; font-weight: 600; }
+.remote-status::before { content: ''; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--warn); }
+.remote-status.on::before { background: var(--ok); }
+.remote-status.bad::before { background: var(--bad); }
+.remote-url { font: 11px/1.45 var(--mono); color: var(--text); overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
+.remote + .row { border-top: 1px solid var(--line); }
+
 /* ---- Actualizaciones ---- */
 button.icon.update-pill {
   color: #2b1a04; border-color: #ffe2a0; background: linear-gradient(180deg, var(--gold-hi), var(--gold));
@@ -504,6 +518,97 @@ button.link:hover { color: var(--text); }
 @keyframes flash {
   0% { box-shadow: 0 0 0 0 rgba(251, 220, 148, .6), 0 20px 40px -18px rgba(0, 0, 0, .9); }
   100% { box-shadow: 0 0 0 14px rgba(251, 220, 148, 0), 0 20px 40px -18px rgba(0, 0, 0, .9), 0 0 40px -20px rgba(232, 160, 60, .6); }
+}
+/* ---- En el móvil (segunda pantalla): misma interfaz, con tamaño para el dedo ---- */
+.phone { height: 100%; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+.phone body { height: 100dvh; border: none; font-size: 15px; overscroll-behavior: none; touch-action: manipulation; }
+.phone .actions button, .phone .pc-only, .phone .toolbar, .phone kbd, .phone #settings { display: none; }
+.phone .steps kbd { display: inline-block; font-size: 12px; }
+.phone .hint { font-size: 13px; }
+.phone button { font-size: 15px; min-height: 40px; -webkit-tap-highlight-color: transparent; }
+.phone input, .phone select { font-size: 16px; } /* con menos, Safari amplía la página al escribir */
+.phone input[type=checkbox] { width: 24px; height: 24px; border-radius: 7px; background-size: 14px; }
+.phone .switch input[type=checkbox] { width: 44px; height: 26px; border-radius: 999px; background-size: auto;
+  background-image: radial-gradient(circle at 13px 50%, #e9e0d0 9px, transparent 9.5px); }
+.phone .switch input[type=checkbox]:checked { background-image: radial-gradient(circle at calc(100% - 13px) 50%, #241606 9px, transparent 9.5px); }
+.phone .titlebar { padding: calc(6px + env(safe-area-inset-top)) calc(14px + env(safe-area-inset-right)) 6px calc(14px + env(safe-area-inset-left)); }
+.phone .brand img { width: 26px; height: 26px; }
+.phone .tab { font-size: 14px; padding: 6px 14px; min-height: 36px; }
+.link-dot { align-self: center; width: 10px; height: 10px; margin: 0 8px; border-radius: 50%; background: var(--warn); }
+.link-dot.on { background: var(--ok); }
+.link-dot.expired { background: var(--bad); }
+.phone main { padding: 10px calc(12px + env(safe-area-inset-right)) 14px calc(12px + env(safe-area-inset-left)); -webkit-overflow-scrolling: touch; }
+.phone .item-card { padding: 8px 10px; margin-bottom: 8px; }
+.phone .glyph { width: 32px; height: 32px; }
+.phone .item-title { flex-wrap: wrap; gap: 0 8px; }
+.phone .item-name { font-size: 19px; }
+.phone .item-base { font-size: 15px; }
+.phone .chip { font-size: 12.5px; padding: 1px 8px; }
+.phone .price-card { padding: 10px 14px 12px; margin-bottom: 8px; }
+.phone .price-card .label, .phone .eyebrow { font-size: 11px; }
+.phone .amount { font-size: 30px; }
+.phone .cur, .phone .price-info { font-size: 13.5px; }
+.phone .chart { padding-top: 12px; }
+.phone .similar { font-size: 13.5px; padding: 8px 10px; }
+.phone .section-head { flex-wrap: wrap; margin: 12px 0 8px; }
+.phone h2 { font-size: 13px; }
+.phone .count { font-size: 12px; height: 20px; }
+.phone .seg button { font-size: 13.5px; min-height: 34px; padding: 4px 11px; }
+.phone .mods { gap: 3px; margin-bottom: 8px; }
+.phone .mod { grid-template-columns: 24px 26px 1fr auto auto; gap: 9px; padding: 3px 6px 3px 9px; min-height: 46px; border-radius: 8px; }
+.phone .mods.with-max .mod { grid-template-columns: 24px 26px 1fr auto auto auto; }
+.phone .mod input[type=checkbox] { width: 24px; height: 24px; border-radius: 7px; }
+.phone .mod .text { padding: 6px 0; }
+.phone .badge { font-size: 11px; }
+.phone .tier { font-size: 11.5px; padding: 2px 7px; }
+.phone .seen, .phone .listing .match { font-size: 12.5px; }
+.phone .bound span { font-size: 13px; }
+.phone .bound input.num { width: 52px; font-size: 16px; padding: 7px 5px 7px 3px; }
+.phone .filters summary { min-height: 44px; font-size: 14px; padding: 6px 14px 6px 10px; }
+.phone .options { grid-template-columns: 1fr; padding: 4px 12px 10px; }
+.phone .opt { min-height: 42px; font-size: 15px; }
+.phone .opt input.num { width: 72px; }
+.phone .filter-row { flex-wrap: wrap; padding: 8px 12px; }
+.phone .filters > .opt { padding: 4px 12px; }
+.phone .table { font-size: 13px; }
+.phone .table th, .phone .table td { padding: 9px 6px; }
+.phone .table th, .phone .table th.num { font-size: 10px; letter-spacing: .02em; white-space: normal; }
+.phone .compare-scroll { max-height: 190px; margin-bottom: 8px; }
+.phone .table th button.link { min-height: 28px; font-size: 12px; }
+.phone .results { gap: 3px; }
+.phone .listing { padding: 0 11px; border-radius: 8px; }
+.phone .listing .top { min-height: 44px; flex-wrap: wrap; gap: 2px 8px; padding: 5px 0; }
+.phone .listing .rank { width: 20px; height: 20px; font-size: 11px; }
+.phone .listing .price { font-size: 15.5px; }
+.phone .listing .approx, .phone .listing .meta { font-size: 12.5px; }
+.phone .listing ul { font-size: 14px; gap: 6px; }
+.phone .listing .seller { font-size: 13px; }
+.phone .listing.skeleton { height: 44px; }
+.phone .action-row button { flex: 1; min-height: 46px; }
+.phone .history-list { gap: 5px; }
+.phone .hist { min-height: 56px; }
+.phone .hist-name { font-size: 16px; }
+.phone .toast { font-size: 14.5px; padding: 13px 14px; }
+.phone .search-bar { padding: 8px calc(12px + env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) calc(12px + env(safe-area-inset-left)); }
+.phone .search-bar button { min-height: 46px; padding: 5px 14px; }
+.phone .search-bar .primary { flex: 1; }
+.phone .budget { font-size: 13px; }
+.phone .budget .dots i { width: 8px; height: 8px; }
+.phone .results, .phone .history-list, .phone .mods { grid-template-columns: minmax(0, 1fr); }
+.phone .value .cur { white-space: nowrap; }
+@media (max-width: 480px) {
+  /* Mínimo y mediana a la par; anuncios y variación, en una línea debajo */
+  .phone #priceCard .price-cols { flex-wrap: wrap; align-items: flex-start; gap: 8px 16px; }
+  .phone #priceCard .stat { flex: 1 1 0; }
+  .phone #priceInfo { flex: 1 0 100%; display: flex; align-items: center; gap: 12px; margin: 0; text-align: left; }
+  .phone #openWeb span { display: none; }
+  .phone .budget span:last-child { display: none; }
+}
+@media (max-width: 380px) {
+  .phone #priceCard .value .cur { flex-basis: 100%; } /* la divisa, siempre debajo del número */
+}
+@media (max-width: 350px) {
+  .phone .table th:first-child, .phone .table td:first-child { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }

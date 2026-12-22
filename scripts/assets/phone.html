@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<!-- Marco de móvil (dibujo propio) para las capturas de la segunda pantalla.
+     http://127.0.0.1:5178/phone.html#/renderer/index.html?view=item&phone=1 (npm run preview) -->
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<style>
+  html, body { margin: 0; background: transparent; }
+  body { width: 500px; height: 880px; display: grid; place-items: center; }
+  .phone { width: 390px; height: 800px; padding: 13px; border-radius: 58px; background: linear-gradient(145deg, #3b332a, #15110d 40%, #2a231b); box-shadow: inset 0 0 0 2px #544838; }
+  .screen { width: 390px; height: 800px; border-radius: 46px; overflow: hidden; background: #13100c; }
+  .bar { height: 40px; display: grid; place-items: center; }
+  .bar i { width: 96px; height: 24px; border-radius: 99px; background: #000; margin-top: 8px; }
+  iframe { display: block; width: 390px; height: 760px; border: 0; }
+</style>
+</head>
+<body>
+  <div class="phone"><div class="screen"><div class="bar"><i></i></div><iframe></iframe></div></div>
+  <script>document.querySelector('iframe').src = location.hash.slice(1);</script>
+</body>
+</html>

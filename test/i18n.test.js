@@ -13,7 +13,7 @@ test('inglés y español tienen las mismas claves', () => {
 
 test('todas las claves usadas en la interfaz existen', () => {
   const dir = path.join(__dirname, '../src');
-  const code = ['renderer/index.html', 'renderer/app.js', 'renderer/backend.js']
+  const code = ['renderer/index.html', 'renderer/app.js', 'renderer/backend.js', 'renderer/phone.js']
     .map((f) => fs.readFileSync(path.join(dir, f), 'utf8')).join('\n');
   const used = new Set([
     ...[...code.matchAll(/data-i18n(?:-title|-placeholder)?="([^"]+)"/g)].map((m) => m[1]),

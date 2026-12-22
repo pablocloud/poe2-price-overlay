@@ -6,7 +6,10 @@ const GROUPS = ['implicit', 'prefix', 'suffix', 'explicit', 'desecrated', 'fract
 const BUDGET_DOTS = 5; // la regla corta de GGG permite 5 búsquedas cada 10 s
 const REDUCED_MOTION = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-let lang = 'en';
+// Segunda pantalla: esta misma interfaz abierta en el navegador del móvil (phone.js).
+const PHONE = Boolean(overlay._info && overlay._info().phone);
+
+let lang = PHONE ? I18N.normalizeLang(navigator.language) : 'en';
 let hotkey = '';
 let currencyNames = {};
 let baseCurrency = 'exalted';
@@ -588,7 +591,8 @@ function renderCompare() {
   const tbody = $('compare').querySelector('tbody');
   tbody.replaceChildren();
   const textOf = (key) => (state.rows.find((r) => r.key === key) || { text: key }).text;
-  const fmt = (p) => (p ? money(p.value, p.currency) : '—');
+  // En el móvil no cabe el nombre de la divisa en cada fila: ya está en la tarjeta del precio.
+  const fmt = (p) => (!p ? '—' : PHONE && p.currency === baseCurrency ? fmtNum(p.value) : money(p.value, p.currency));
   history.forEach((h, i) => {
     const prev = history[i - 1];
     const prevKeys = new Set(prev ? prev.used.map((u) => u.key) : []);
@@ -861,10 +865,64 @@ async function checkUpdateNow() {
   renderUpdate();
 }
 
+// ---------- Segunda pantalla ----------
+let remoteTimer = null;
+let remoteLinks = [];
+
+function qrNode({ size, cells }) {
+  const NS = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(NS, 'svg');
+  svg.setAttribute('viewBox', `-3 -3 ${size + 6} ${size + 6}`); // con margen blanco: sin él no se lee
+  svg.setAttribute('shape-rendering', 'crispEdges');
+  const path = document.createElementNS(NS, 'path');
+  path.setAttribute('d', [...cells].map((c, i) => (c === '1' ? `M${i % size} ${Math.floor(i / size)}h1v1h-1z` : '')).join(''));
+  svg.append(path);
+  return svg;
+}
+
+function renderRemoteLink() {
+  const link = remoteLinks.find((l) => l.address === $('remoteAddress').value) || remoteLinks[0];
+  if ($('remoteUrl').textContent === (link ? link.url : '')) return;
+  $('remoteUrl').textContent = link ? link.url : '';
+  $('remoteQr').replaceChildren(...(link && link.qr ? [qrNode(link.qr)] : []));
+}
+
+async function renderRemote() {
+  const info = await overlay.remoteInfo();
+  if (!info) return;
+  $('remotePanel').classList.toggle('hidden', !info.on);
+  $('phoneOnlyRow').classList.toggle('hidden', !info.on);
+  clearTimeout(remoteTimer);
+  if (!info.on) return;
+  const chosen = $('remoteAddress').value;
+  remoteLinks = info.links;
+  $('remoteAddress').replaceChildren(...info.links.map((l) => el('option', { value: l.address, selected: l.address === chosen }, l.address)));
+  $('remoteAddress').classList.toggle('hidden', info.links.length < 2);
+  renderRemoteLink();
+  const status = info.error ? tr('phone.failed', { error: info.error })
+    : !info.links.length ? tr('phone.noNetwork')
+      : info.phones ? tr(info.phones === 1 ? 'phone.one' : 'phone.many', { n: info.phones }) : tr('phone.waiting');
+  $('remoteStatus').textContent = status;
+  $('remoteStatus').className = `remote-status ${info.phones ? 'on' : info.error || !info.links.length ? 'bad' : ''}`;
+  // Mientras se ve el panel, el estado se mantiene al día.
+  if (!$('settings').classList.contains('hidden')) remoteTimer = setTimeout(renderRemote, 2000);
+}
+
+// En el móvil: punto de conexión con el PC y avisos cuando se corta.
+function renderLink(connection) {
+  const key = { on: 'phone.connected', off: 'phone.reconnecting', expired: 'phone.expired' }[connection];
+  $('link').className = `link-dot ${connection}`;
+  $('link').title = tr(key);
+  $('link').setAttribute('aria-label', tr(key));
+  if (connection !== 'on') setStatus({ key, isError: connection === 'expired', persist: true });
+  else if (status && status.key === 'phone.reconnecting') setStatus(null);
+}
+
 // ---------- Ajustes ----------
 function toggleSettings(open = $('settings').classList.contains('hidden')) {
   $('settings').classList.toggle('hidden', !open);
   $('settingsBtn').classList.toggle('active', open);
+  if (open) renderRemote(); else clearTimeout(remoteTimer);
 }
 
 async function loadSettings() {
@@ -881,6 +939,8 @@ async function loadSettings() {
   $('focusOnShow').checked = cfg.focusOnShow;
   $('restoreClipboard').checked = cfg.restoreClipboard;
   $('autoUpdate').checked = cfg.autoUpdate;
+  $('remote').checked = cfg.remote;
+  $('phoneOnly').checked = cfg.phoneOnly;
   appVersion = cfg.version || '';
   $('contact').value = cfg.contact || '';
   $('version').textContent = cfg.version ? `v${cfg.version}` : '';
@@ -941,7 +1001,16 @@ $('baseCurrency').addEventListener('change', (e) => {
   overlay.setConfig({ baseCurrency }); // se rehace el objeto y los precios en la nueva divisa
 });
 $('position').addEventListener('change', (e) => overlay.setConfig({ position: e.target.value }));
-for (const id of ['autoSearch', 'focusOnShow', 'restoreClipboard', 'autoUpdate']) {
+$('remote').addEventListener('change', async (e) => {
+  await overlay.setConfig({ remote: e.target.checked });
+  renderRemote();
+});
+$('remoteAddress').addEventListener('change', renderRemoteLink);
+$('remoteNew').addEventListener('click', async () => {
+  await overlay.newRemoteCode();
+  renderRemote();
+});
+for (const id of ['autoSearch', 'focusOnShow', 'restoreClipboard', 'autoUpdate', 'phoneOnly']) {
   $(id).addEventListener('change', (e) => overlay.setConfig({ [id]: e.target.checked }));
 }
 $('contact').addEventListener('change', (e) => overlay.setConfig({ contact: e.target.value.trim() }));
@@ -996,4 +1065,20 @@ document.addEventListener('keydown', (e) => {
 
 ICONS.hydrate();
 applyStaticTexts();
-loadSettings();
+if (PHONE) {
+  document.documentElement.classList.add('phone');
+  // Al conectar (y al reconectar) se leen idioma, liga y divisa del PC.
+  overlay.onState((connection) => {
+    renderLink(connection);
+    if (connection === 'on') loadSettings().catch(() => {});
+  });
+  // Sin ratón no hay textos al pasar por encima: se enseñan al tocar.
+  document.addEventListener('click', (e) => {
+    const hint = e.target.closest('.tier, .tiers-info, .seen, .match, .liq, .similar, .delta');
+    if (!hint || !hint.title) return;
+    e.stopPropagation();
+    setStatus({ message: hint.title });
+  }, true);
+} else {
+  loadSettings();
+}

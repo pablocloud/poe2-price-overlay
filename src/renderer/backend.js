@@ -7,6 +7,7 @@
 
 (function () {
   const T = window.__TAURI__;
+  if (!T) return; // en el móvil (segunda pantalla) manda phone.js
   const { invoke } = T.core;
   const { listen } = T.event;
   const fsApi = T.fs;
@@ -69,6 +70,10 @@
     baseCurrency: 'exalted',
     autoUpdate: true,         // buscar versiones nuevas al abrir la app y cada 6 horas
     skipVersion: null,        // versión que pediste omitir en el aviso
+    remote: false,            // segunda pantalla: ver los objetos en el móvil por la red local
+    remoteCode: null,         // código secreto de la dirección que abre el móvil
+    remotePort: POE.remote.DEFAULT_PORT,
+    phoneOnly: false,         // con un móvil conectado, no abrir la ventana del PC al copiar
   };
   let config = { ...DEFAULTS };
 
@@ -91,6 +96,7 @@
         bounds: config.bounds,
         restoreClipboard: config.restoreClipboard,
         hideOnBlur: !pinned && !dialogOpen,
+        phoneOnly: config.remote && config.phoneOnly,
       },
     });
   }
@@ -119,7 +125,67 @@
   }
 
   function emit(kind, payload) {
+    if (kind !== 'update') pushToPhones(kind, payload);
     for (const cb of handlers[kind]) cb(payload);
+  }
+
+  // ---------- Segunda pantalla ----------
+  // El servidor está en Rust (src-tauri/src/remote.rs); aquí se decide qué se envía al móvil
+  // y se atiende lo que pide (POE.remote.answer). Las búsquedas las hace siempre el PC.
+  let remoteError = null;
+  let pushing = Promise.resolve(); // de una en una, para que lleguen en orden
+  function pushToPhones(kind, data) {
+    if (config.remote) pushing = pushing.then(() => invoke('remote_push', { kind, data })).catch(() => {});
+  }
+
+  async function syncRemote() {
+    remoteError = null;
+    if (!config.remote) { await invoke('remote_stop'); return; }
+    try {
+      if (!config.remoteCode) config.remoteCode = POE.remote.newCode();
+      const { port } = await invoke('remote_start', { code: config.remoteCode, port: config.remotePort });
+      config.remotePort = port; // si el de siempre estaba ocupado, se queda con el nuevo
+      await saveConfig();
+      if (currentItem) pushToPhones('item', currentItem);
+    } catch (err) {
+      remoteError = String((err && err.message) || err);
+    }
+  }
+
+  async function answerPhone({ id, method, args }) {
+    let ok = true;
+    let data;
+    try { data = await POE.remote.answer(window.overlay, method, args, pushToPhones); } catch (err) {
+      ok = false;
+      data = err.message;
+    }
+    await invoke('remote_reply', { id, ok, data: data ?? null });
+  }
+
+  const qrs = new Map(); // dirección -> código QR
+  async function qrFor(url) {
+    if (!qrs.has(url)) qrs.set(url, await invoke('remote_qr', { text: url }));
+    return qrs.get(url);
+  }
+
+  // Estado para Ajustes: direcciones del PC en la red (la más probable, primero) y móviles conectados.
+  async function remoteInfo() {
+    if (!config.remote) return { on: false };
+    if (remoteError) return { on: true, error: remoteError, phones: 0, links: [] };
+    const { port, addresses, phones } = await invoke('remote_info');
+    const links = [];
+    for (const address of port ? addresses : []) {
+      const url = POE.remote.phoneUrl(address, port, config.remoteCode);
+      links.push({ address, url, qr: await qrFor(url) });
+    }
+    return { on: true, phones, links };
+  }
+
+  // Código nuevo: los móviles que tenían el anterior se quedan fuera.
+  async function newRemoteCode() {
+    config.remoteCode = POE.remote.newCode();
+    qrs.clear();
+    await syncRemote();
   }
 
   // ---------- Datos de la API por idioma (con caché en disco de 24 h) ----------
@@ -408,8 +474,30 @@
 
   const budget = () => client.limiter.budget('search');
 
+  // El PC y el móvil buscan a la vez al copiar un objeto: la misma búsqueda se hace una sola vez.
+  const searches = new Map();
+  let sentSearches = 0; // peticiones de búsqueda enviadas a GGG (para las pruebas)
+  function search(spec, onProgress = () => {}) {
+    // Se compara la consulta final: lo que llega del móvil trae los campos en otro orden.
+    const body = currentItem && currentItem.kind === 'item' ? buildQuery({ ...spec, item: currentItem.item }) : null;
+    const key = JSON.stringify([currentItem && currentItem.id, config.lang, config.league, config.baseCurrency, body]);
+    let running = searches.get(key);
+    if (running) {
+      running.listeners.push(onProgress);
+      if (running.phase) onProgress(running.phase);
+      return running.promise;
+    }
+    running = { listeners: [onProgress], phase: null };
+    running.promise = runSearch(spec, (phase) => {
+      running.phase = phase;
+      for (const cb of running.listeners) cb(phase);
+    }).finally(() => searches.delete(key));
+    searches.set(key, running);
+    return running.promise;
+  }
+
   // onProgress('similar') avisa de que no hay anuncios y se están buscando parecidos.
-  async function search(spec, onProgress = () => {}) {
+  async function runSearch(spec, onProgress) {
     const target = currentItem;
     if (!target || target.kind !== 'item') throw new Error(t(config.lang, 'error.noItem'));
     const { league } = config;
@@ -422,6 +510,7 @@
       const hit = searchCache.get(key);
       if (hit && Date.now() - hit.time < SEARCH_CACHE_MS) return hit.res;
       fromCache = false;
+      sentSearches++;
       const res = await client.search(target.gameLang, league, body, options);
       searchCache.set(key, { time: Date.now(), res });
       return res;
@@ -579,6 +668,7 @@
     if (allowed.contact !== undefined && allowed.contact !== before.contact) makeClients();
     if (config.lang !== before.lang) syncTray();
     await syncNative();
+    if (config.remote !== before.remote) await syncRemote();
     // Cambios que alteran lo que se muestra: se rehace el objeto actual sin buscar de nuevo.
     const relocalize = config.lang !== before.lang || config.baseCurrency !== before.baseCurrency
       || config.league !== before.league;
@@ -646,6 +736,8 @@
     // Rust avisa cuando se copia un objeto (ya ha mostrado la ventana) y cuando
     // la mueves o la cambias de tamaño (se guarda medio segundo después).
     await listen('item-copied', (e) => handleItemText(e.payload));
+    await listen('remote-call', (e) => answerPhone(e.payload));
+    await syncRemote();
     await listen('bounds-changed', (e) => {
       config.bounds = e.payload;
       clearTimeout(saveBoundsTimer);
@@ -678,6 +770,8 @@
     exportHistory: async () => { await ready; return exportHistory(); },
     getConfig: async () => { await ready; return getConfig(); },
     setConfig: async (patch) => { await ready; return setConfig(patch); },
+    remoteInfo: async () => { await ready; return remoteInfo(); },
+    newRemoteCode: async () => { await ready; return newRemoteCode(); },
     hide: () => invoke('hide_overlay'),
     pin: (value) => { pinned = Boolean(value); syncNative(); },
     quit: () => invoke('quit_app'),
@@ -687,6 +781,7 @@
     // Para la prueba de extremo a extremo (smoke.js).
     _handleItemText: async (text) => { await ready; return handleItemText(text); },
     _info: () => info,
+    _sentSearches: () => sentSearches,
     _dataRoot: () => root,
   };
 }());

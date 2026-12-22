@@ -8,6 +8,7 @@
     "build": "tauri build",
     "test": "node --test \"test/*.test.js\"",
     "smoke": "node scripts/smoke.js",
+    "smoke:phone": "node scripts/smoke-phone.js",
     "try": "node scripts/try-item.js",
     "preview": "node scripts/preview/server.js",
     "assets": "sh scripts/render-assets.sh",

@@ -25,6 +25,7 @@
 - 🛒 **Lo que puedes comprar ahora**: busca a la vez compra instantánea y trato en persona con vendedores conectados.
 - 🪶 **Ligera**: un instalador pequeño, hecho con [Tauri](https://tauri.app), que usa el navegador del sistema en vez de llevar uno dentro.
 - 🧭 **No estorba**: siempre encima, no le quita el foco al juego y te devuelve el portapapeles después de leer el objeto.
+- 📱 **Segunda pantalla**: ábrela en el móvil por la wifi y verás también ahí cada objeto que copies, sin instalar nada.
 - 🌍 **En español e inglés**: toda la interfaz, los afijos y los anuncios. El idioma del juego se detecta solo.
 - 🔄 **Se actualiza sola**: cuando sale una versión nueva te cuenta qué cambia y la instala con un clic.
 - 🔒 **Privada**: sin cuenta, sin anuncios y sin telemetría. Solo se conecta a la web oficial de trade, a poe.ninja y a GitHub (para las actualizaciones).
@@ -119,6 +120,23 @@ En los anuncios se ve el tier que da GGG para cada afijo, también en las línea
 </tr>
 </table>
 
+### Segunda pantalla en el móvil
+Mira el precio en el móvil o en la tablet mientras juegas. En ⚙ activa **Ver los objetos en el móvil** y escanea el código QR con la cámara. No hay que instalar nada: se abre en el navegador del móvil.
+
+- Cada objeto que copias en el PC con Ctrl+C aparece en el móvil, con su precio.
+- También puedes marcar afijos, cambiar los mínimos y buscar desde el móvil, sin tocar el juego.
+- **No abrir esta ventana si hay un móvil conectado** deja el juego sin ventanas encima. Si el móvil se bloquea o se desconecta, la ventana vuelve a salir.
+- El móvil y el PC tienen que estar en la misma wifi, y la app abierta en el PC. Añade la página a la pantalla de inicio para abrirla como una app.
+
+Está apagada por defecto. Encendida, el PC solo acepta conexiones de tu red local y con el código secreto del QR. **Cambiar el código** deja fuera a los móviles que lo tenían. El móvil puede consultar objetos, precios e historial, pero no cambiar tus ajustes ni borrar nada. La conexión no va cifrada (HTTP), así que úsala en una red de confianza.
+
+<table>
+<tr>
+<td width="45%"><img src="docs/screenshots/phone-es.png" alt="El mismo objeto en un móvil"></td>
+<td width="55%"><img src="docs/screenshots/second-screen-es.png" alt="Código QR en los ajustes para conectar el móvil"></td>
+</tr>
+</table>
+
 ### Divisas y objetos apilables
 Orbes, runas, esencias, núcleos de alma… muestran el precio de poe.ninja por unidad y de la pila entera. Con un clic, las ofertas del mercado de cambio de GGG.
 
@@ -139,6 +157,8 @@ Cada objeto consultado se guarda con sus precios y se puede exportar a CSV (se a
 | Buscar nada más copiar | Sí | Si lo desactivas, solo busca al pulsar Buscar |
 | Quitar el foco al juego | No | La ventana aparece sin quitar el foco y lo toma cuando haces clic en ella |
 | Devolver el portapapeles | Sí | Tras leer el objeto, el portapapeles vuelve a tener lo que había antes |
+| Ver los objetos en el móvil | No | Segunda pantalla: muestra un código QR para abrir la app en el móvil |
+| No abrir esta ventana si hay un móvil conectado | No | Los objetos solo aparecen en el móvil |
 | Buscar actualizaciones automáticamente | Sí | Al abrir la app y cada 6 horas. «Buscar ahora» lo hace a mano |
 
 ## ¿Está permitido?
@@ -151,7 +171,7 @@ GGG no ha revisado ni aprobado esta app. Está hecha para no tocar el juego ni c
 
 GGG puede cambiar sus normas o esa API en cualquier momento. Si tienes dudas, lee sus [normas para desarrolladores](https://www.pathofexile.com/developer/docs).
 
-**Privacidad.** No hay cuenta ni telemetría. La app solo se conecta a `pathofexile.com` (búsquedas de trade), a `poe.ninja` (precios de divisas) y a `github.com` (para buscar actualizaciones). Los ajustes y el historial se quedan en tu ordenador.
+**Privacidad.** No hay cuenta ni telemetría. La app solo se conecta a `pathofexile.com` (búsquedas de trade), a `poe.ninja` (precios de divisas) y a `github.com` (para buscar actualizaciones). Los ajustes y el historial se quedan en tu ordenador. Si enciendes la segunda pantalla, el móvil recibe los objetos y el historial directamente del PC por tu propia red, sin pasar por ningún servidor.
 
 ## Preguntas frecuentes
 
@@ -173,6 +193,18 @@ GGG limita cuántas búsquedas puede hacer cada jugador por minuto. Los puntos j
 Con Ctrl+C normal el juego no dice qué afijo ha dado cada línea, y algunos valores encajan en más de un tier (por ejemplo, la rareza puede ser prefijo o sufijo). Pasa el ratón por el tier para ver las opciones, o copia con **Ctrl+Alt+C** para que el juego dé el tier exacto.
 </details>
 
+<details>
+<summary><b>El móvil no conecta</b></summary>
+
+Comprueba que el móvil está en la misma wifi que el PC (no con datos ni en una red de invitados) y que la app está abierta. Si Windows o macOS pregunta si la app puede aceptar conexiones, permítelo en redes privadas. Si el PC tiene varias redes, elige otra dirección junto al código QR. Una VPN en cualquiera de los dos también puede cortar la conexión.
+</details>
+
+<details>
+<summary><b>La pantalla del móvil se apaga</b></summary>
+
+Los navegadores solo dejan que una página mantenga la pantalla encendida por HTTPS, y una dirección local no lo tiene. Sube el tiempo de bloqueo automático en los ajustes del móvil mientras juegas. Al desbloquearlo se vuelve a conectar solo y muestra el último objeto.
+</details>
+
 ## Compilar desde el código
 
 Hace falta [Node.js](https://nodejs.org) 20 o superior y [Rust](https://rustup.rs). En Linux, además, las [dependencias de sistema de Tauri](https://v2.tauri.app/start/prerequisites/).
@@ -183,6 +215,7 @@ npm start           # modo desarrollo
 npm run build       # instalador del sistema actual, en src-tauri/target/release/bundle/
 npm test            # pruebas unitarias (sin red)
 npm run smoke       # prueba de extremo a extremo con la app y la API reales (gasta unas 5 búsquedas)
+npm run smoke:phone # lo mismo con la segunda pantalla (1 búsqueda). Con -- --manual la pruebas con un móvil de verdad
 npm run preview     # interfaz con datos de ejemplo en el navegador, sin Tauri ni red
 npm run try         # copia un objeto de ejemplo para probar la app abierta, sin el juego
 npm run assets      # regenera iconos, fondo del instalador, capturas y portada (macOS + Chrome)
@@ -209,8 +242,10 @@ Cada push a `main` pasa las pruebas y lanza el [workflow Build & Release](.githu
 | Ruta | Qué hace |
 |---|---|
 | `src-tauri/src/lib.rs` | Parte nativa (Rust): ventana superpuesta, portapapeles, atajo, bandeja y posición |
+| `src-tauri/src/remote.rs` | Segunda pantalla: servidor web mínimo para la red local, con el código secreto en la dirección |
 | `src-tauri/capabilities/` | Qué puede hacer la ventana: solo las webs de trade, poe.ninja y su carpeta de datos |
-| `src/renderer/` | Interfaz (`app.js`), lógica de la app (`backend.js`) y estilos |
+| `src/renderer/` | Interfaz (`app.js`), lógica de la app (`backend.js` en el PC, `phone.js` en el móvil) y estilos |
+| `src/remote.js` | Qué puede pedir el móvil al PC y cómo se conecta |
 | `src/parser.js` | Convierte el texto copiado en un objeto (cabecera, propiedades, afijos y rangos de tier) |
 | `src/stats.js` | Empareja cada línea con su ID de stat de trade y calcula totales y afijos libres |
 | `src/query.js`, `src/trade.js` | Consultas de búsqueda y cliente de la API de trade con su limitador |

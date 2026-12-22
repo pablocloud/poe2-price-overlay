@@ -20,6 +20,10 @@ shoot() { # salida  ancho,alto  url  [escala]
     --user-data-dir="$TMP/profile" --window-size="$2" --virtual-time-budget=5000 \
     --screenshot="$1" "$3" >/dev/null 2>&1
 }
+shoot_phone() { # salida  url: dentro de un marco de móvil
+  shoot "$1" 500,880 "http://127.0.0.1:$PORT/phone.html#$2"
+  sips -c 1660 840 "$1" >/dev/null # sin los márgenes transparentes
+}
 svg() { echo "file://$ROOT/scripts/assets/svg.html?src=../../$1&size=$2"; }
 
 if [ "$1" != capturas ]; then
@@ -57,6 +61,10 @@ shoot docs/screenshots/history.png 500,370 "$(page 'view=history&lang=en')"
 shoot docs/screenshots/settings.png 500,720 "$(page 'view=item&lang=en&settings=1')"
 shoot docs/screenshots/history-es.png 500,370 "$(page 'view=history&lang=es')"
 shoot docs/screenshots/settings-es.png 500,720 "$(page 'view=item&lang=es&settings=1')"
+shoot_phone docs/screenshots/phone.png "$(page 'view=item&lang=en&phone=1')"
+shoot_phone docs/screenshots/phone-es.png "$(page 'view=item&lang=es&phone=1')"
+shoot docs/screenshots/second-screen.png 500,560 "$(page 'view=item&lang=en&settings=phone')"
+shoot docs/screenshots/second-screen-es.png 500,560 "$(page 'view=item&lang=es&settings=phone')"
 
 echo "Portada"
 shoot docs/banner.png 1280,640 "file://$ROOT/scripts/assets/banner.html" 2

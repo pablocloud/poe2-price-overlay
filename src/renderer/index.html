@@ -2,6 +2,14 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#13100c">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="PoE2 Price">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <link rel="icon" href="img/mark.svg">
+  <link rel="apple-touch-icon" href="img/touch-icon.png">
   <title>POE2 Price Overlay</title>
   <link rel="stylesheet" href="style.css">
 </head>
@@ -17,6 +25,7 @@
       <button id="tabHistory" class="tab" data-tab="history" data-icon="clock" data-icon-size="14"><span data-i18n="tab.history"></span><span id="historyCount" class="count hidden"></span></button>
     </nav>
     <div class="actions">
+      <span id="link" class="link-dot hidden" role="img"></span>
       <button id="updateBtn" class="icon update-pill hidden" data-icon="download" data-icon-size="15" data-i18n-title="update.available"></button>
       <button id="pin" class="icon" data-i18n-title="btn.pin">
         <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4h6l-1 6 3 3H7l3-3z"/><path d="M12 13v7"/></svg>
@@ -44,7 +53,7 @@
             <li><span class="step-ico" data-icon="currency" data-icon-size="18"></span><span class="n">3</span><span data-i18n="empty.step3"></span></li>
           </ol>
           <p class="hint tip" data-icon="spark" data-icon-size="13"><span data-i18n="empty.advanced"></span></p>
-          <p class="hint"><span data-i18n="empty.hotkey"></span> <span id="emptyHotkey"></span></p>
+          <p class="hint pc-only"><span data-i18n="empty.hotkey"></span> <span id="emptyHotkey"></span></p>
         </div>
 
         <!-- Equipo: búsqueda por afijos -->
@@ -176,6 +185,21 @@
           <label class="row switch"><span data-i18n="settings.restoreClipboard"></span> <input type="checkbox" id="restoreClipboard"></label>
         </div>
         <div class="group">
+          <div class="group-label" data-i18n="phone.title"></div>
+          <label class="row switch"><span data-i18n="phone.enable"></span> <input type="checkbox" id="remote"></label>
+          <div id="remotePanel" class="remote hidden">
+            <div id="remoteQr" class="qr"></div>
+            <div class="remote-info">
+              <div id="remoteStatus" class="remote-status"></div>
+              <p class="hint" data-i18n="phone.scan"></p>
+              <select id="remoteAddress" class="hidden" data-i18n-title="phone.address"></select>
+              <div id="remoteUrl" class="remote-url"></div>
+              <button id="remoteNew" class="ghost mini" data-i18n-title="phone.newCodeTip"><span data-i18n="phone.newCode"></span></button>
+            </div>
+          </div>
+          <label id="phoneOnlyRow" class="row switch hidden"><span data-i18n="phone.only"></span> <input type="checkbox" id="phoneOnly"></label>
+        </div>
+        <div class="group">
           <div class="group-label" data-i18n="settings.updates"></div>
           <label class="row switch"><span data-i18n="settings.autoUpdate"></span> <input type="checkbox" id="autoUpdate"></label>
           <div class="row"><span id="updateStatus" class="hint"></span> <button id="checkUpdate" class="ghost mini"><span data-i18n="settings.checkNow"></span></button></div>
@@ -239,8 +263,10 @@
   <script src="../history.js"></script>
   <script src="../tiers-data.js"></script>
   <script src="../tiers.js"></script>
-  <!-- Lógica de la app (habla con la parte en Rust), iconos e interfaz -->
+  <script src="../remote.js"></script>
+  <!-- Lógica de la app: backend.js en el PC (habla con la parte en Rust), phone.js en el móvil (habla con el PC) -->
   <script src="backend.js"></script>
+  <script src="phone.js"></script>
   <script src="icons.js"></script>
   <script src="app.js"></script>
   <script src="smoke.js"></script>

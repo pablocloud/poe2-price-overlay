@@ -86,6 +86,51 @@
     return;
   }
 
+  // Segunda pantalla (POE2_OVERLAY_SMOKE=phone, la lanza scripts/smoke-phone.js): enciende el
+  // servidor, oculta la ventana y «copia» objetos cuando hay un móvil conectado.
+  if (overlay._info().smokeMode.startsWith('phone')) {
+    const manual = overlay._info().smokeMode === 'phone-manual'; // con un móvil de verdad: más tiempo
+    const { invoke } = window.__TAURI__.core;
+    const visible = () => window.__TAURI__.window.getCurrentWindow().isVisible();
+    const phones = async () => (await overlay.remoteInfo()).phones;
+    const waitPhones = async (yes, ms) => {
+      const end = Date.now() + ms;
+      while (Date.now() < end) { if ((await phones() > 0) === yes) return true; await wait(300); }
+      return false;
+    };
+    try {
+      $('#settingsBtn').click();
+      $('#remote').click();
+      await until(() => $('#remoteQr svg'), 10000);
+      check('código QR en Ajustes', Boolean($('#remoteQr svg path')) && /^http:\/\/[\d.]+:\d+\/[a-z0-9]{16}\/$/.test($('#remoteUrl').textContent),
+        $('#remoteStatus').textContent);
+      await overlay.setConfig({ phoneOnly: true });
+      $('#settingsBtn').click();
+      await overlay.hide();
+      check('ventana del PC oculta', !(await visible()));
+      await invoke('smoke_log', { msg: `MOVIL ${$('#remoteUrl').textContent}` });
+
+      check('móvil conectado', await waitPhones(true, 600000));
+      await wait(1500);
+      await invoke('smoke_copy', { text: RING_PLAIN });
+      await wait(1000);
+      check('con el móvil conectado, la ventana sigue oculta', !(await visible()));
+      await until(() => /Grim Loop/.test($('#itemName').textContent) && !$('#search').disabled, 45000);
+      await wait(manual ? 120000 : 12000); // tiempo para tocar algo en el móvil
+      if (!manual) check('el PC y el móvil comparten la búsqueda', overlay._sentSearches() === 1, `${overlay._sentSearches()} enviadas`);
+      await invoke('smoke_copy', { text: ALCHEMY });
+
+      check('móvil desconectado', await waitPhones(false, 600000));
+      await invoke('smoke_copy', { text: ALCHEMY });
+      await wait(1000);
+      check('sin móvil, la ventana vuelve a salir', await visible());
+    } catch (err) {
+      check('sin excepciones', false, String((err && err.stack) || err));
+    }
+    await finish();
+    return;
+  }
+
   try {
     // 1. Anillo raro copiado de un juego en inglés, interfaz en español.
     overlay._handleItemText(RING);

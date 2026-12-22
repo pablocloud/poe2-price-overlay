@@ -2,14 +2,18 @@
 //! y vigilancia del portapapeles. La lógica de precios vive en JavaScript
 //! (src/renderer/backend.js) y se comunica con esto mediante comandos y eventos.
 
+mod remote;
+
+use std::net::Ipv4Addr;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::TrayIconBuilder;
 use tauri::image::Image;
+use tauri::utils::config::BackgroundThrottlingPolicy;
 use tauri::window::Color;
 use tauri::{
     AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, State, WebviewUrl, WebviewWindow,
@@ -39,6 +43,8 @@ struct Prefs {
     bounds: Option<Bounds>,
     restore_clipboard: bool,
     hide_on_blur: bool,
+    /// Con un móvil conectado, al copiar un objeto no se abre la ventana en el PC.
+    phone_only: bool,
 }
 
 impl Default for Prefs {
@@ -49,6 +55,7 @@ impl Default for Prefs {
             bounds: None,
             restore_clipboard: true,
             hide_on_blur: true,
+            phone_only: false,
         }
     }
 }
@@ -62,6 +69,12 @@ struct Shared {
     /// (sin portapapeles); "watch" vigila el portapapeles como en uso normal.
     smoke: bool,
     smoke_script: bool,
+}
+
+/// Segunda pantalla: el servidor, si está encendida, y lo que se envía a los móviles.
+struct Remote {
+    hub: Arc<remote::Hub>,
+    server: Mutex<Option<remote::Server>>,
 }
 
 fn prefs(app: &AppHandle) -> Prefs {
@@ -228,6 +241,8 @@ fn create_window(app: &AppHandle) -> tauri::Result<WebviewWindow> {
         .maximizable(false)
         .visible_on_all_workspaces(true)
         .background_color(Color(0x15, 0x12, 0x0e, 0xff))
+        // Con la ventana oculta, las búsquedas que pide el móvil no pueden quedarse dormidas.
+        .background_throttling(BackgroundThrottlingPolicy::Disabled)
         .build()?;
     setup_overlay_level(&win);
 
@@ -299,10 +314,17 @@ fn start_clipboard_watcher(app: AppHandle) {
             if app.state::<Shared>().smoke {
                 eprintln!("[smoke] objeto copiado; portapapeles restaurado={}", p.restore_clipboard);
             }
-            show_overlay(&app, p.focus_on_show);
-            let _ = app.emit_to(MAIN, "item-copied", text);
+            item_copied(&app, text);
         }
     });
+}
+
+fn item_copied(app: &AppHandle, text: String) {
+    let p = prefs(app);
+    if !(p.phone_only && app.state::<Remote>().hub.phones() > 0) {
+        show_overlay(app, p.focus_on_show);
+    }
+    let _ = app.emit_to(MAIN, "item-copied", text);
 }
 
 // ---------- Bandeja ----------
@@ -348,7 +370,7 @@ struct AppInfo {
     version: String,
     smoke: bool,
     smoke_script: bool,
-    /// "1": prueba completa; "update": prueba de actualización (ver smoke.js).
+    /// "1": prueba completa; "update": actualización; "phone": segunda pantalla (ver smoke.js).
     smoke_mode: String,
 }
 
@@ -396,6 +418,66 @@ fn quit_app(app: AppHandle) {
     app.exit(0);
 }
 
+// ---------- Segunda pantalla (remote.rs) ----------
+
+fn remote_hub(app: &AppHandle) -> Arc<remote::Hub> {
+    let (assets, window) = (app.clone(), app.clone());
+    remote::Hub::new(
+        move |path| assets.asset_resolver().get(path.to_string()).map(|a| (a.bytes, a.mime_type)),
+        move |id, method, args| {
+            let _ = window.emit_to(MAIN, "remote-call", serde_json::json!({ "id": id, "method": method, "args": args }));
+        },
+    )
+}
+
+#[derive(Serialize)]
+struct RemoteInfo {
+    /// 0 si está apagada.
+    port: u16,
+    addresses: Vec<Ipv4Addr>,
+    phones: usize,
+}
+
+#[tauri::command(async)]
+fn remote_info(remote: State<Remote>) -> RemoteInfo {
+    let port = remote.server.lock().unwrap().as_ref().map_or(0, |s| s.port);
+    let addresses = if port == 0 { Vec::new() } else { remote::addresses() };
+    RemoteInfo { port, addresses, phones: remote.hub.phones() }
+}
+
+/// La enciende. Con otro código (se ha cambiado), se reinicia y los enlaces anteriores dejan de valer.
+#[tauri::command(async)]
+fn remote_start(remote: State<Remote>, code: String, port: u16) -> Result<RemoteInfo, String> {
+    {
+        let mut server = remote.server.lock().unwrap();
+        if !server.as_ref().is_some_and(|s| s.code == code) {
+            *server = None; // libera el puerto antes de volver a escuchar
+            *server = Some(remote::Server::start(remote.hub.clone(), &code, port).map_err(|e| e.to_string())?);
+        }
+    }
+    Ok(remote_info(remote))
+}
+
+#[tauri::command(async)]
+fn remote_stop(remote: State<Remote>) {
+    *remote.server.lock().unwrap() = None;
+}
+
+#[tauri::command]
+fn remote_push(remote: State<Remote>, kind: String, data: serde_json::Value) {
+    remote.hub.push(&kind, data);
+}
+
+#[tauri::command]
+fn remote_reply(remote: State<Remote>, id: u64, ok: bool, data: serde_json::Value) {
+    remote.hub.reply(id, ok, data);
+}
+
+#[tauri::command]
+fn remote_qr(text: String) -> Option<remote::Qr> {
+    remote::qr(&text)
+}
+
 /// Con POE2_OVERLAY_SMOKE_LOG, las líneas de la prueba también se añaden a ese archivo: tras
 /// actualizarse, macOS reinicia la app con LaunchServices y su salida ya no llega a la terminal.
 fn smoke_file_line(line: &str) {
@@ -404,6 +486,14 @@ fn smoke_file_line(line: &str) {
         if let Ok(mut file) = std::fs::OpenOptions::new().create(true).append(true).open(path) {
             let _ = writeln!(file, "{line}");
         }
+    }
+}
+
+/// En las pruebas, como si el juego hubiera copiado un objeto (sin tocar el portapapeles).
+#[tauri::command]
+fn smoke_copy(app: AppHandle, shared: State<Shared>, text: String) {
+    if shared.smoke {
+        item_copied(&app, text);
     }
 }
 
@@ -431,8 +521,9 @@ fn smoke_log(shared: State<Shared>, msg: String) {
 pub fn run() {
     let smoke_var = std::env::var("POE2_OVERLAY_SMOKE").unwrap_or_default();
     let smoke = !smoke_var.is_empty();
-    // "1": prueba completa; "update": comprueba e instala una actualización (scripts/test-update.sh).
-    let smoke_script = smoke_var == "1" || smoke_var == "update";
+    // "1": prueba completa; "update": comprueba e instala una actualización (scripts/test-update.sh);
+    // "phone" y "phone-manual": segunda pantalla (scripts/smoke-phone.js).
+    let smoke_script = matches!(smoke_var.as_str(), "1" | "update" | "phone" | "phone-manual");
     let mut builder = tauri::Builder::default();
     if !smoke {
         // Una sola instancia: abrirla otra vez solo muestra la ventana.
@@ -463,7 +554,14 @@ pub fn run() {
             set_tray_labels,
             hide_overlay,
             quit_app,
+            remote_info,
+            remote_start,
+            remote_stop,
+            remote_push,
+            remote_reply,
+            remote_qr,
             smoke_done,
+            smoke_copy,
             smoke_log
         ])
         .setup(move |app| {
@@ -472,6 +570,7 @@ pub fn run() {
             app.set_activation_policy(tauri::ActivationPolicy::Accessory);
 
             let handle = app.handle().clone();
+            app.manage(Remote { hub: remote_hub(&handle), server: Mutex::new(None) });
             create_window(&handle)?;
             create_tray(&handle)?;
             let toggle = Shortcut::new(Some(Modifiers::ALT | Modifiers::SHIFT), Code::KeyP);
