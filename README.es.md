@@ -29,7 +29,7 @@
 - 📱 **Segunda pantalla**: ábrela en el móvil por la wifi y verás también ahí cada objeto que copies, sin instalar nada.
 - 🌍 **En español e inglés**: toda la interfaz, los afijos y los anuncios. El idioma del juego se detecta solo.
 - 🔄 **Se actualiza sola**: cuando sale una versión nueva te cuenta qué cambia y la instala con un clic.
-- 🔒 **Privada**: sin cuenta, sin anuncios y sin telemetría. Solo se conecta a la web oficial de trade, a poe.ninja y a GitHub (para las actualizaciones).
+- 🔒 **Privada**: sin cuenta, sin anuncios y sin telemetría. Solo se conecta a la web oficial de trade (y sus imágenes), a poe.ninja y a GitHub (para las actualizaciones).
 
 <table>
 <tr>
@@ -196,7 +196,7 @@ GGG no ha revisado ni aprobado esta app. Está hecha para no tocar el juego ni c
 
 GGG puede cambiar sus normas o esa API en cualquier momento. Si tienes dudas, lee sus [normas para desarrolladores](https://www.pathofexile.com/developer/docs).
 
-**Privacidad.** No hay cuenta ni telemetría. La app solo se conecta a `pathofexile.com` (búsquedas de trade), a `poe.ninja` (precios de divisas) y a `github.com` (para buscar actualizaciones). Los ajustes y el historial se quedan en tu ordenador. Si enciendes la segunda pantalla, el móvil recibe los objetos y el historial directamente del PC por tu propia red, sin pasar por ningún servidor. La página de mercado funciona igual, dentro de tu propio ordenador.
+**Privacidad.** No hay cuenta ni telemetría. La app solo se conecta a `pathofexile.com` (búsquedas de trade), a `web.poecdn.com` (imágenes de los objetos, de GGG), a `poe.ninja` (precios de divisas) y a `github.com` (para buscar actualizaciones). Los ajustes y el historial se quedan en tu ordenador. Si enciendes la segunda pantalla, el móvil recibe los objetos y el historial directamente del PC por tu propia red, sin pasar por ningún servidor. La página de mercado funciona igual, dentro de tu propio ordenador.
 
 ## Preguntas frecuentes
 
@@ -288,6 +288,7 @@ Cada push a `main` pasa las pruebas y lanza el [workflow Build & Release](.githu
 | `src/parser.js` | Convierte el texto copiado en un objeto (cabecera, propiedades, afijos y rangos de tier) |
 | `src/stats.js` | Empareja cada línea con su ID de stat de trade y calcula totales y afijos libres |
 | `src/query.js`, `src/trade.js` | Consultas de búsqueda y cliente de la API de trade con su limitador |
+| `src/images.js` | Imágenes de los objetos: se aprenden de los anuncios y se guardan en disco |
 | `src/prices.js` | Tipos de cambio de poe.ninja y conversión entre divisas |
 | `src/tiers.js`, `src/tiers-data.js` | Tier de cada afijo calculado por su valor (tabla generada con `npm run tiers` a partir de [repoe-fork](https://repoe-fork.github.io/poe2/)) |
 | `src/i18n.js` | Todos los textos de la interfaz en cada idioma |

@@ -29,7 +29,7 @@
 - 📱 **Second screen**: open it on your phone over Wi-Fi and every item you copy shows up there too, with nothing to install.
 - 🌍 **English and Spanish**: the whole UI, the affixes and the listings. The game language is detected automatically.
 - 🔄 **Updates itself**: when a new version is out, it tells you what changed and installs it with one click.
-- 🔒 **Private**: no account, no ads, no telemetry. It only talks to the official trade site, poe.ninja and GitHub (for updates).
+- 🔒 **Private**: no account, no ads, no telemetry. It only talks to the official trade site (and its item images), poe.ninja and GitHub (for updates).
 
 <table>
 <tr>
@@ -196,7 +196,7 @@ GGG has not reviewed or approved this app. It is built to stay out of the game a
 
 GGG can change its rules or that API at any time. If in doubt, read its [developer guidelines](https://www.pathofexile.com/developer/docs).
 
-**Privacy.** There is no account and no telemetry. The app only connects to `pathofexile.com` (trade search), `poe.ninja` (currency prices) and `github.com` (to check for updates). Settings and history stay on your computer. If you turn on the second screen, your phone gets the items and the history straight from the PC over your own network, without going through any server. The market page works the same way, inside your own computer.
+**Privacy.** There is no account and no telemetry. The app only connects to `pathofexile.com` (trade search), `web.poecdn.com` (GGG's item images), `poe.ninja` (currency prices) and `github.com` (to check for updates). Settings and history stay on your computer. If you turn on the second screen, your phone gets the items and the history straight from the PC over your own network, without going through any server. The market page works the same way, inside your own computer.
 
 ## FAQ
 
@@ -288,6 +288,7 @@ Every push to `main` runs the tests and the [Build & Release workflow](.github/w
 | `src/parser.js` | Turns the copied text into an item (header, properties, affixes and tier ranges) |
 | `src/stats.js` | Matches each line with its trade stat ID and computes totals and free affixes |
 | `src/query.js`, `src/trade.js` | Search queries and the trade API client with its rate limiter |
+| `src/images.js` | Item images: learned from the listings and kept on disk |
 | `src/prices.js` | poe.ninja rates and currency conversion |
 | `src/tiers.js`, `src/tiers-data.js` | Tier of each affix worked out from its value (table built by `npm run tiers` from [repoe-fork](https://repoe-fork.github.io/poe2/)) |
 | `src/i18n.js` | All UI text in every language |

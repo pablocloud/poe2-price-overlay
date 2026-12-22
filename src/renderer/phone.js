@@ -25,6 +25,7 @@
     onItem: (cb) => client.on('item', cb),
     onLoading: (cb) => client.on('loading', cb),
     onError: (cb) => client.on('error', cb),
+    onImage: (cb) => client.on('image', cb),
     onState: (cb) => client.on('state', cb),
     onUpdate: () => {},
     search: (spec, onProgress) => ask(() => client.search(spec, onProgress)),

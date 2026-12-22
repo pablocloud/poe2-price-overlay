@@ -38,7 +38,7 @@ const CALL_TIMEOUT: Duration = Duration::from_secs(55);
 const READ_TIMEOUT: Duration = Duration::from_secs(10);
 const WRITE_TIMEOUT: Duration = Duration::from_secs(15);
 
-const CSP: &str = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; \
+const CSP: &str = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: https://web.poecdn.com; \
 connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 const EXPIRED: &str = "This link is no longer valid. Scan the QR code in the app settings again.\n\
 Este enlace ya no vale. Vuelve a escanear el código QR en los ajustes de la app.\n";

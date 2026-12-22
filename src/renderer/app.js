@@ -32,7 +32,7 @@ const shownValues = new Map(); // último valor de cada precio grande, para anim
 
 const tr = (key, params) => I18N.t(lang, key, params);
 const icon = (name, size, cls) => ICONS.icon(name, size, cls);
-const { el, errorText, highlight, replay, coin, tierClass, listingTierChip, avatar } = UI;
+const { el, errorText, highlight, replay, picture, coin, tierClass, listingTierChip, avatar } = UI;
 
 function groupOf(row) {
   if (row.pseudo) return 'pseudo';
@@ -224,7 +224,7 @@ function renderItemHead() {
   const rarity = item.rarity || 'normal';
   const card = $('itemGlyph').closest('.item-card');
   card.dataset.rarity = rarity;
-  $('itemGlyph').replaceChildren(icon(ICONS.glyphFor(item.category), 17));
+  $('itemGlyph').replaceChildren(picture(item.image, icon(ICONS.glyphFor(item.category), 17)));
   $('itemName').className = `item-name rarity-${rarity}`;
   // Nombre y base son nombres propios: se muestran como los copia el juego.
   $('itemName').textContent = item.name || item.typeLine || '';
@@ -548,10 +548,11 @@ function renderCompare() {
 }
 
 // Fila de anuncio u oferta: posición, precio y datos.
-function listingRow({ rank, price, approx, match, meta, details }) {
+function listingRow({ rank, image, price, approx, match, meta, details }) {
   const node = el('div', { class: `listing ${details ? 'expandable' : ''}`, onclick: details ? () => node.classList.toggle('open') : null },
     el('div', { class: 'top' },
       el('span', { class: 'rank' }, rank),
+      image ? el('span', { class: 'thumb' }, picture(image)) : null,
       el('span', { class: 'price' }, price, approx),
       match || null,
       el('span', { class: 'meta' }, meta),
@@ -586,6 +587,7 @@ function renderResults() {
   const matches = shownListings.map((l) => (similar ? matchOf(l) : []));
   box.replaceChildren(...shownListings.map((l, i) => listingRow({
     rank: i + 1,
+    image: l.image,
     price: l.price ? moneyNode(l.price.amount, l.price.currency) : tr('listing.noPrice'),
     approx: l.price ? approxNode(l.priceBase, l.price.currency) : null,
     meta: [l.ilvl ? `iLvl ${l.ilvl}` : null, l.corrupted ? tr('item.corrupted') : null, timeAgo(l.indexed)].filter(Boolean).join(' · '),
@@ -636,6 +638,7 @@ async function refetchListings() {
 // ---------- Apilables ----------
 function renderStack() {
   const { item, ninja } = current;
+  $('stackGlyph').replaceChildren(picture(item.image, icon('currency', 17)));
   $('stackName').textContent = item.name;
   $('stackMeta').replaceChildren(...[
     item.categoryLabel ? chip(item.categoryLabel) : null,
@@ -699,7 +702,7 @@ async function loadHistory() {
   $('historyList').replaceChildren(...entries.map((e) => {
     const rarity = e.rarity || (e.source === 'poe.ninja' ? 'currency' : 'normal');
     return el('div', { class: 'hist', 'data-rarity': rarity, title: e.time ? date.format(new Date(e.time)) : '' },
-      el('div', { class: 'glyph sm' }, icon(e.source === 'poe.ninja' ? 'currency' : ICONS.glyphFor(e.cat), 18)),
+      el('div', { class: 'glyph sm' }, picture(e.image, icon(e.source === 'poe.ninja' ? 'currency' : ICONS.glyphFor(e.cat), 18))),
       el('div', { class: 'hist-main' },
         el('div', { class: `hist-name rarity-${rarity}` }, e.name || ''),
         el('div', { class: 'hint' }, [
@@ -880,6 +883,12 @@ async function loadSettings() {
 
 // ---------- Eventos ----------
 overlay.onItem(loadItem);
+// La imagen puede llegar después que el objeto (se aprende de los anuncios).
+overlay.onImage(({ id, image }) => {
+  if (!current || current.id !== id || !state) return;
+  current.item.image = image;
+  renderItemHead();
+});
 overlay.onLoading((info) => setStatus({ message: info.message, persist: true }));
 overlay.onError((info) => setStatus({ message: info.message, isError: true }));
 overlay.onUpdate((found) => {

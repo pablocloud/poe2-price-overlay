@@ -204,6 +204,8 @@ main { flex: 1; overflow-y: auto; padding: 6px 8px 8px; }
   display: grid; place-items: center; width: 24px; height: 24px; border-radius: 6px; flex: none; color: rgb(var(--tint));
   background: rgba(var(--tint), .1); border: 1px solid rgba(var(--tint), .3);
 }
+.glyph:has(.pic) { width: 36px; height: 36px; padding: 2px; }
+.pic { display: block; width: 100%; height: 100%; min-width: 0; min-height: 0; object-fit: contain; }
 .item-title { display: flex; align-items: baseline; gap: 7px; min-width: 0; flex: 1 1 190px; }
 .item-name { font: 600 14.5px/1.2 var(--serif); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .item-base { font: 12.5px/1.2 var(--serif); color: var(--text); opacity: .7; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex: 0 2 auto; }
@@ -380,6 +382,7 @@ h2 .ico { color: var(--gold); }
 .listing .top { display: flex; gap: 8px; align-items: center; min-height: 20px; }
 .listing .rank { flex: none; width: 16px; height: 16px; display: grid; place-items: center; border-radius: 4px; font: 700 9.5px/1 var(--sans); color: var(--muted); background: rgba(0, 0, 0, .3); border: 1px solid var(--line); font-variant-numeric: tabular-nums; }
 .listing:first-child .rank { color: #0e2a19; background: var(--ok); border-color: transparent; box-shadow: 0 0 10px -2px var(--ok); }
+.listing .thumb { flex: none; width: 22px; height: 22px; }
 .listing .price { display: inline-flex; align-items: center; gap: 6px; color: var(--gold-hi); font-size: 12.5px; white-space: nowrap; flex: none; }
 .listing .match { flex: none; font: 600 10.5px/1.5 var(--sans); padding: 0 5px; border-radius: 4px; color: var(--warn); background: rgba(240, 180, 76, .12); }
 .listing .price .money b { font-weight: 800; }
@@ -419,6 +422,7 @@ h2 .ico { color: var(--gold); }
 .hist:hover { background: var(--surface-2); border-color: var(--line-2); }
 .hist[data-rarity=rare] { --tint: 245, 230, 107; } .hist[data-rarity=magic] { --tint: 143, 155, 255; }
 .hist[data-rarity=unique] { --tint: 224, 138, 69; } .hist[data-rarity=currency] { --tint: 210, 194, 148; }
+.hist .glyph { width: 36px; height: 36px; }
 .hist-main { flex: 1; min-width: 0; }
 .hist-name { font: 600 14px/1.25 var(--serif); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hist-main .hint { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -540,6 +544,7 @@ button.link:hover { color: var(--text); }
 .phone main { padding: 10px calc(12px + env(safe-area-inset-right)) 14px calc(12px + env(safe-area-inset-left)); -webkit-overflow-scrolling: touch; }
 .phone .item-card { padding: 8px 10px; margin-bottom: 8px; }
 .phone .glyph { width: 32px; height: 32px; }
+.phone .glyph:has(.pic) { width: 44px; height: 44px; }
 .phone .item-title { flex-wrap: wrap; gap: 0 8px; }
 .phone .item-name { font-size: 19px; }
 .phone .item-base { font-size: 15px; }
@@ -579,6 +584,7 @@ button.link:hover { color: var(--text); }
 .phone .listing { padding: 0 11px; border-radius: 8px; }
 .phone .listing .top { min-height: 44px; flex-wrap: wrap; gap: 2px 8px; padding: 5px 0; }
 .phone .listing .rank { width: 20px; height: 20px; font-size: 11px; }
+.phone .listing .thumb { width: 32px; height: 32px; }
 .phone .listing .price { font-size: 15.5px; }
 .phone .listing .approx, .phone .listing .meta { font-size: 12.5px; }
 .phone .listing ul { font-size: 14px; gap: 6px; }

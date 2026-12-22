@@ -52,6 +52,8 @@
     window.__TAURI__.core.invoke('smoke_log', { msg: lines[lines.length - 1] });
     if (!ok) failures++;
   };
+  // Imágenes de web.poecdn.com ya descargadas (la CSP de la ventana las permite).
+  const loaded = (sel) => $$(sel).filter((n) => n.complete && n.naturalWidth > 0).length;
   const change = (sel, value) => { $(sel).value = value; $(sel).dispatchEvent(new Event('change')); };
   const statusText = () => $('#status').textContent;
   const finish = async () => {
@@ -196,6 +198,10 @@
     check('búsquedas disponibles visibles', /\d/.test($('#budget').textContent), $('#budget').textContent);
     check('precio convertido a la divisa base', $$('#compare tbody td').some((td) => /exaltado/i.test(td.textContent)));
 
+    await until(() => loaded('#itemGlyph img') && loaded('#results img') > 3, 20000);
+    check('imagen del objeto copiado y de los anuncios', loaded('#itemGlyph img') === 1 && loaded('#results img') > 3,
+      `${($('#itemGlyph img') || {}).src || 'silueta'} · ${loaded('#results img')} anuncios`);
+
     // 2. Mínimo por suelo del tier.
     change('#minMode', 'tier');
     check('mínimo = suelo del tier', $$('.mod').some((r) => r.innerText.includes('vida') && r.querySelectorAll('input.num')[0].value === '60'));
@@ -240,6 +246,8 @@
     overlay._handleItemText(ALCHEMY);
     await until(() => !$('#stackView').classList.contains('hidden') && $('#ninja').innerText.trim());
     check('precio de poe.ninja', /\d/.test($('#ninja').innerText), $('#ninja').innerText.replace(/\n/g, ' | '));
+    await until(() => loaded('#stackGlyph img'), 10000);
+    check('imagen de la divisa', loaded('#stackGlyph img') === 1);
     $('#exchangeBtn').click();
     await until(() => $$('#offers .listing:not(.skeleton)').length > 0 || $('#status.error'));
     check('ofertas del mercado de cambio', $$('#offers .listing:not(.skeleton)').length > 0, $('#status.error') ? statusText() : '');
@@ -248,6 +256,8 @@
     $('#tabHistory').click();
     await until(() => $$('#historyList .hist').length >= 4, 5000);
     check('historial con los cuatro objetos', $$('#historyList .hist').length === 4, `${$$('#historyList .hist').length}`);
+    await until(() => loaded('#historyList img') === 4, 10000);
+    check('historial con imágenes', loaded('#historyList img') === 4, `${loaded('#historyList img')} de 4`);
   } catch (err) {
     check('sin excepciones', false, String((err && err.stack) || err));
   }

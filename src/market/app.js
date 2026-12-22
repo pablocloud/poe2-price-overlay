@@ -5,7 +5,7 @@
 
 const M = POE.market;
 const $ = (id) => document.getElementById(id);
-const { el, errorText, highlight, replay, coin, tierClass, listingTierChip, avatar } = UI;
+const { el, errorText, highlight, replay, picture, coin, tierClass, listingTierChip, avatar } = UI;
 const icon = (name, size, cls) => ICONS.icon(name, size, cls);
 
 const PAGE = 10;               // anuncios por petición
@@ -21,6 +21,7 @@ let itemIndex = [];
 let statIndex = [];
 let statTexts = new Map();     // id de atributo -> su entrada en statIndex (texto con «#»)
 let currencyNames = {};
+let currencyImages = {};
 let baseCurrency = 'exalted';
 let league = '';
 let version = null;
@@ -133,6 +134,7 @@ async function loadData() {
   statIndex = M.indexStats(data.stats);
   statTexts = new Map(statIndex.flatMap((s) => s.ids.map((id) => [id, s])));
   currencyNames = Object.fromEntries(data.statics.flatMap((g) => g.entries));
+  currencyImages = Object.fromEntries(data.statics.flatMap((g) => g.entries.map(([id, , image]) => [id, image])));
   if (!data.leagues.includes(league)) league = data.league;
   applyTexts();
   ICONS.hydrate();
@@ -520,7 +522,7 @@ function renderSubject() {
     const rarity = item.rarity || 'normal';
     const base = item.name ? item.baseType || item.typeLine : '';
     box.replaceChildren(
-      el('div', { class: 'glyph', 'data-rarity': rarity }, icon(ICONS.glyphFor(item.category), 22)),
+      el('div', { class: 'glyph', 'data-rarity': rarity }, picture(item.image, icon(ICONS.glyphFor(item.category), 22))),
       el('div', { class: 'subject-text' },
         el('div', { class: `subject-name rarity-${rarity}` }, item.name || item.typeLine || ''),
         el('div', { class: 'chips' }, base ? el('span', { class: 'hint' }, base) : null,
@@ -627,10 +629,12 @@ function listingCard(l, i) {
   const online = l.online === 'afk' ? 'afk' : l.online ? 'online' : 'offlineSeller';
   const card = el('article', { class: 'card', 'data-rarity': l.rarity },
     el('div', { class: 'card-item' },
-      el('div', { class: `card-name rarity-${l.rarity}` }, l.name || l.typeLine),
-      l.name ? el('div', { class: 'card-base' }, l.typeLine) : null,
-      el('div', { class: 'chips' }, l.ilvl ? chip(`iLvl ${l.ilvl}`) : null, l.quantity ? chip(`×${l.quantity}`) : null,
-        l.sockets ? chip(`${tr('opt.sockets').replace(/\s*≥\s*$/, '')} ${l.sockets}`) : null, flags),
+      el('div', { class: 'card-head' }, l.image ? el('div', { class: 'card-pic' }, picture(l.image)) : null,
+        el('div', { class: 'card-title' },
+          el('div', { class: `card-name rarity-${l.rarity}` }, l.name || l.typeLine),
+          l.name ? el('div', { class: 'card-base' }, l.typeLine) : null,
+          el('div', { class: 'chips' }, l.ilvl ? chip(`iLvl ${l.ilvl}`) : null, l.quantity ? chip(`×${l.quantity}`) : null,
+            l.sockets ? chip(`${tr('opt.sockets').replace(/\s*≥\s*$/, '')} ${l.sockets}`) : null, flags))),
       el('ul', { class: 'props' }, (kind && kind.values.length ? l.props : props).map((p) => el('li', {}, propText(p)))),
       l.dps.total ? el('div', { class: 'chips dps' }, chip(tr('market.dps', { n: fmtNum(l.dps.total) }), 'strong'),
         l.dps.physical ? chip(tr('market.pdps', { n: fmtNum(l.dps.physical) })) : null, l.dps.elemental ? chip(tr('market.edps', { n: fmtNum(l.dps.elemental) })) : null) : null,
@@ -748,6 +752,9 @@ function indexStatics() {
   staticIndex = data.statics.flatMap((g) => g.entries.map(([id, text]) => ({ id, text, group: g.label, key: M.normalize(text) })));
 }
 
+// Imagen de una divisa u objeto apilable; si no hay, la moneda dibujada.
+const currencyPic = (id) => (currencyImages[id] ? el('span', { class: 'cur-pic' }, picture(currencyImages[id], coin(id))) : coin(id));
+
 function exchangeSide(side) {
   const list = exchange[side];
   const update = () => { exchange.ninja = null; exchange.result = null; save(); renderExchange(); };
@@ -755,21 +762,21 @@ function exchangeSide(side) {
   const adder = combo({
     placeholder: tr('market.addCurrency'),
     empty: tr('market.noMatches'),
-    find: (text) => M.find(staticIndex, text, { by: 'group' }).map((e) => ({ value: e.id, group: e.group, nodes: [coin(e.id), e.text] })),
+    find: (text) => M.find(staticIndex, text, { by: 'group' }).map((e) => ({ value: e.id, group: e.group, nodes: [currencyPic(e.id), e.text] })),
     onPick(id) { if (!list.includes(id)) list.push(id); update(); $(side).querySelector('.combo-input').focus(); },
   });
   const quick = [...new Set([...data.currencies, 'regal', 'vaal', 'annul'])].filter((id) => currencyNames[id] && !list.includes(id));
   $(side).replaceChildren(
     el('div', { class: 'side-title' }, tr(`market.${side}`)),
-    el('div', { class: 'picked' }, list.map((id) => el('button', { type: 'button', class: 'toggle active', title: tr('market.remove'), onclick: () => toggle(id) }, coin(id), currencyName(id), icon('close', 12)))),
+    el('div', { class: 'picked' }, list.map((id) => el('button', { type: 'button', class: 'toggle active', title: tr('market.remove'), onclick: () => toggle(id) }, currencyPic(id), currencyName(id), icon('close', 12)))),
     adder.node,
-    el('div', { class: 'quick' }, quick.map((id) => el('button', { type: 'button', class: 'toggle', onclick: () => toggle(id) }, coin(id), currencyName(id)))),
+    el('div', { class: 'quick' }, quick.map((id) => el('button', { type: 'button', class: 'toggle', onclick: () => toggle(id) }, currencyPic(id), currencyName(id)))),
     el('div', { class: 'families' }, data.statics.map((g) => {
       const box = el('details', { class: 'filter-group', open: openGroups.has(`${side}.${g.id}`) }, el('summary', {}, el('span', { class: 'fg-title' }, g.label), el('span', { class: 'count' }, g.entries.length)));
       const fill = () => {
         if (box.open) openGroups.add(`${side}.${g.id}`); else openGroups.delete(`${side}.${g.id}`);
         if (box.open && box.children.length === 1) {
-          box.append(el('div', { class: 'quick' }, g.entries.map(([id, text]) => el('button', { type: 'button', class: `toggle ${list.includes(id) ? 'active' : ''}`, onclick: () => toggle(id) }, coin(id), text))));
+          box.append(el('div', { class: 'quick' }, g.entries.map(([id, text]) => el('button', { type: 'button', class: `toggle ${list.includes(id) ? 'active' : ''}`, onclick: () => toggle(id) }, currencyPic(id), text))));
         }
       };
       box.addEventListener('toggle', fill);
@@ -793,7 +800,7 @@ function renderNinja() {
   if (stack) {
     const { item, ninja } = stack;
     box.replaceChildren(
-      el('div', { class: 'glyph', 'data-rarity': 'currency' }, icon('currency', 22)),
+      el('div', { class: 'glyph', 'data-rarity': 'currency' }, picture(item.image, icon('currency', 22))),
       el('div', { class: 'subject-text' }, el('div', { class: 'subject-name rarity-currency' }, item.name), el('div', { class: 'chips' }, item.stackSize ? chip(`×${item.stackSize}`) : null)),
       ninja ? el('div', { class: 'prices' }, bigPrice(`${tr('market.ninja')} · ${tr('stack.unit')}`, { value: ninja.unit[baseCurrency], currency: baseCurrency }, 'first'),
         item.stackSize > 1 && ninja.total != null ? bigPrice(`×${item.stackSize}`, { value: ninja.total, currency: baseCurrency }) : null)
@@ -855,6 +862,8 @@ function remember(snapshot) {
     name: copied && copied.item ? copied.item.name || copied.item.typeLine : subject.text,
     rarity: copied && copied.item ? copied.item.rarity : subject.unique ? 'unique' : 'normal',
     category: (copied && copied.item && copied.item.category) || subject.category || null,
+    // Buscando un objeto concreto, todos los anuncios tienen la misma imagen.
+    image: (copied && copied.item ? copied.item.image : snapshot.term && result.listings.length && result.listings[0].image) || null,
     detail: rows.slice(0, 4).map((r) => r.text),
     total: result.total, median: result.summary && result.summary.median, similar: Boolean(result.similar && result.similar.kind === 'partial'),
   };
@@ -875,7 +884,7 @@ function renderRecent() {
       onclick: () => { r.pinned = !r.pinned; store.set('recent', recent); renderRecent(); },
     }, icon('star', 16)),
     el('button', { class: 'hist-open', onclick: () => reopen(r) },
-      el('span', { class: 'glyph' }, icon(r.category ? ICONS.glyphFor(r.category) : 'search', 18)),
+      el('span', { class: 'glyph' }, picture(r.image, icon(r.category ? ICONS.glyphFor(r.category) : 'search', 18))),
       el('span', { class: 'hist-main' }, el('span', { class: `hist-name rarity-${r.rarity}` }, r.name),
         el('span', { class: 'hint' }, [timeAgo(r.time), r.league, tr('price.listings', { n: many(r.total) }), r.similar ? `≈ ${tr('similar.short')}` : null, ...r.detail].filter(Boolean).join(' · '))),
       el('span', { class: 'hist-price' }, r.median ? moneyNode(r.median.value, r.median.currency) : null)),
@@ -989,6 +998,11 @@ async function boot() {
 }
 
 market.on('item', receive);
+market.on('image', ({ id, image }) => {
+  if (!copied || copied.id !== id || !copied.item) return;
+  copied.item.image = image;
+  renderSubject();
+});
 market.on('error', (info) => toast(info.message, true));
 market.on('config', onConfig);
 market.on('state', async (state) => {

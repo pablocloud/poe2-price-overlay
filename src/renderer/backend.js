@@ -19,6 +19,7 @@
   const { TradeClient } = POE.trade;
   const { PriceBook, roundPrice } = POE.prices;
   const { History, toCSV } = POE.history;
+  const { ImageBook, imageUrl } = POE.images;
   const { assignTiers } = POE.tiers;
   const { t, normalizeLang, LANGS } = I18N;
 
@@ -36,12 +37,13 @@
   let client = null;
   let prices = null;
   let history = null;
+  let images = null;
   let leagues = null;
   let currentItem = null;
   let lastItemText = null;
   let pinned = false;
   let dialogOpen = false;
-  const handlers = { item: [], loading: [], error: [], update: [] };
+  const handlers = { item: [], loading: [], error: [], image: [], update: [] };
 
   // ---------- Archivos (carpeta de datos de la app) ----------
   async function readFile(name) {
@@ -230,11 +232,13 @@
           cached(lang, 'filters', () => client.filters(lang)),
         ]);
         const staticNames = {};          // id -> nombre (divisas, runas, esencias...)
+        const staticImages = {};         // id -> imagen
         const staticByName = new Map();  // nombre en minúsculas -> id
         for (const group of statics) {
           for (const e of group.entries) {
             if (!e.id || !e.text) continue;
             staticNames[e.id] = e.text;
+            staticImages[e.id] = imageUrl(e.image);
             staticByName.set(e.text.toLowerCase(), e.id);
           }
         }
@@ -249,6 +253,7 @@
           statIndex: new StatIndex(stats),
           baseTypes: [...new Set(items.flatMap((g) => g.entries.map((e) => e.type)))],
           staticNames,
+          staticImages,
           staticByName,
           categoryNames,
         };
@@ -338,6 +343,7 @@
           sockets: parsed.sockets,
           corrupted: parsed.corrupted,
           unidentified: parsed.unidentified,
+          image: images.get(parsed.lang, { ...parsed, baseType }),
         },
         mods: mods.map((m, i) => ({
           key: `m${i}`,
@@ -383,6 +389,7 @@
           rarity: parsed.rarity,
           cat: category,
           ilvl: parsed.itemLevel,
+          image: currentItem.item.image,
         });
       }
       emit('item', currentItem);
@@ -413,6 +420,7 @@
         name: ud.staticNames[staticId] || parsed.typeLine,
         categoryLabel: parsed.itemClass,
         stackSize: parsed.stackSize,
+        image: ud.staticImages[staticId],
       },
       ninja: divine != null ? { unit, total } : null,
     };
@@ -425,6 +433,7 @@
         category: parsed.itemClass,
         rarity: 'currency',
         cat: 'currency',
+        image: currentItem.item.image,
         quantity: stack,
         listings: null,
         cheapest: unit[config.baseCurrency] ?? null,
@@ -455,6 +464,7 @@
       name: item.name,
       typeLine: item.typeLine,
       ilvl: item.ilvl,
+      image: imageUrl(item.icon),
       corrupted: Boolean(item.corrupted),
       mods: [
         ...(item.enchantMods || []).map((m) => listingMod('enchant', m)),
@@ -507,6 +517,7 @@
     for (let i = 0; i < missing.length; i += 10) {
       const got = await client.fetchListings(config.lang, missing.slice(i, i + 10), queryId);
       for (const entry of got) listingCache.set(`${config.lang}:${entry.id}`, entry);
+      learnImages(config.lang, got);
     }
     if (listingCache.size > 2000) listingCache.clear();
     const { statIndex } = await dataFor(config.lang);
@@ -514,6 +525,39 @@
   }
 
   const budget = () => client.limiter.budget('search');
+
+  // ---------- Imagen del objeto copiado ----------
+  const learnImages = (lang, entries) => images.learn(lang, entries.map((e) => e.item)).catch(() => {});
+
+  // Al buscar por categoría puede no salir ningún anuncio de la misma base. Entonces se pide uno:
+  // una sola vez por base (queda guardada) y solo si sobran búsquedas para el usuario.
+  const IMAGE_MIN_BUDGET = 3;
+  const imageAsked = new Set();
+  async function findImage(target) {
+    const { item, gameLang } = target;
+    if (item.image) return;
+    let image = images.get(gameLang, item);
+    if (!image && item.baseType && budget() >= IMAGE_MIN_BUDGET) {
+      const body = buildQuery({ item, useBase: true, buyableOnly: false, stats: [] });
+      const key = `${gameLang}|${canonical(body)}`;
+      if (imageAsked.has(key)) return;
+      imageAsked.add(key);
+      const res = await client.search(gameLang, config.league, body, { maxWait: 0 });
+      if (!res.result.length) return;
+      await learnImages(gameLang, await client.fetchListings(gameLang, res.result.slice(0, 1), res.id));
+      image = images.get(gameLang, item);
+    }
+    if (!image) return;
+    item.image = image;
+    const entry = history.list().find((e) => e.id === target.id);
+    if (entry) { entry.image = image; await history.save(); } // sin cambiar el orden
+    // Al cambiar de idioma o divisa el objeto se rehace con el mismo id.
+    if (!currentItem || currentItem.id !== target.id) return;
+    currentItem.item.image = image;
+    emit('image', { id: target.id, image });
+  }
+  // Es un adorno: si falla (límite, red), se queda la silueta.
+  const showImage = (target) => { findImage(target).catch(() => {}); };
 
   // Búsqueda en GGG con caché de 3 minutos. Las idénticas que coinciden en el tiempo (ventana, móvil
   // y web) se envían una sola vez. Devuelve {res, cached}.
@@ -604,6 +648,7 @@
       const summary = summarize(listings, config.baseCurrency);
       const approximate = Boolean(similar && similar.kind !== 'limited');
       await recordSearch(target.id, { league, total: res.total, summary, modsUsed: approximate ? similar.need : spec.stats.length, similar: approximate });
+      showImage(target);
       return {
         queryId: res.id,
         total: res.total,
@@ -644,7 +689,7 @@
         filters: raw.filters,
         items: raw.items,
         stats: raw.stats.map((g) => ({ id: g.id, label: g.label, entries: g.entries.map((e) => [e.id, e.text]) })),
-        statics: raw.statics.map((g) => ({ id: g.id, label: g.label, entries: g.entries.filter((e) => e.id && e.text).map((e) => [e.id, e.text]) }))
+        statics: raw.statics.map((g) => ({ id: g.id, label: g.label, entries: g.entries.filter((e) => e.id && e.text).map((e) => [e.id, e.text, imageUrl(e.image)]) }))
           .filter((g) => g.label && g.entries.length),
         budget: budget(),
       };
@@ -695,6 +740,7 @@
         const approximate = Boolean(similar && similar.kind === 'partial');
         await recordSearch(itemId, { league, total: res.total, summary, modsUsed: approximate ? similar.need : of, similar: approximate });
       }
+      if (currentItem && currentItem.kind === 'item' && currentItem.id === itemId) showImage(currentItem);
       return {
         queryId: res.id, league, total: res.total, hashes: res.result, listings: found, summary, similar, fromCache,
         budget: budget(), url: client.webUrl(config.lang, league, res.id),
@@ -908,6 +954,7 @@
     await loadConfig();
     makeClients();
     history = await new History({ read: () => readFile('history.json'), write: (text) => writeFile('history.json', text) }).load();
+    images = await new ImageBook({ read: () => readFile('images.json'), write: (text) => writeFile('images.json', text) }).load();
     await syncNative();
     await syncTray();
 
@@ -938,6 +985,7 @@
     onItem: (cb) => handlers.item.push(cb),
     onLoading: (cb) => handlers.loading.push(cb),
     onError: (cb) => handlers.error.push(cb),
+    onImage: (cb) => handlers.image.push(cb),
     onUpdate: (cb) => handlers.update.push(cb),
     checkUpdate: async () => { await ready; return checkUpdate(); },
     installUpdate: async (onProgress) => { await ready; return installUpdate(onProgress); },

@@ -73,7 +73,7 @@
       this.run = 0;
       this.item = null;      // último objeto entregado: {id, signature}
       this.calls = new Map(); // búsquedas en curso -> onProgress
-      this.handlers = { item: [], loading: [], error: [], state: [], config: [] };
+      this.handlers = { item: [], loading: [], error: [], image: [], state: [], config: [] };
     }
 
     on(kind, cb) { this.handlers[kind].push(cb); }

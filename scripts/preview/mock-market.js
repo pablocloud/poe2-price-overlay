@@ -34,8 +34,20 @@
     { id: 'weapon', label: T('Armas', 'Weapons'), entries: [{ type: T('Lanza voladora', 'Flying Spear') }, { type: T('Arco corto experto', 'Expert Shortbow') }] },
   ];
   const CUR = [['exalted', 'Orbe exaltado', 'Exalted Orb'], ['divine', 'Orbe divino', 'Divine Orb'], ['chaos', 'Orbe de caos', 'Chaos Orb'], ['annul', 'Orbe de anulación', 'Orb of Annulment'], ['vaal', 'Orbe vaal', 'Vaal Orb'], ['regal', 'Orbe regio', 'Regal Orb'], ['alch', 'Orbe de alquimia', 'Orb of Alchemy']];
+  // Imágenes de GGG (sin red se ven las siluetas).
+  const RING_IMAGE = 'https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvUmluZ3MvQmFzZXR5cGVzL1J1YnlSaW5nIiwidyI6MSwiaCI6MSwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/4f0e6f99c1/RubyRing.png';
+  const SPEAR_IMAGE = 'https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvV2VhcG9ucy9PbmVIYW5kV2VhcG9ucy9PbmVIYW5kU3BlYXJzLzFIU3BlYXIwNSIsInciOjEsImgiOjQsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/b176f54004/1HSpear05.png';
+  const CUR_IMAGES = {
+    exalted: 'https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lBZGRNb2RUb1JhcmUiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/ad7c366789/CurrencyAddModToRare.png',
+    divine: 'https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lNb2RWYWx1ZXMiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/2986e220b3/CurrencyModValues.png',
+    chaos: 'https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lSZXJvbGxSYXJlIiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/c0ca392a78/CurrencyRerollRare.png',
+    annul: 'https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQW5udWxsT3JiIiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/2daba8ccca/AnnullOrb.png',
+    vaal: 'https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lWYWFsIiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/72bc84396c/CurrencyVaal.png',
+    regal: 'https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lVcGdyYWRlTWFnaWNUb1JhcmUiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/e8fb148e80/CurrencyUpgradeMagicToRare.png',
+    alch: 'https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lVcGdyYWRlVG9SYXJlIiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/9b80b44821/CurrencyUpgradeToRare.png',
+  };
   const statics = [
-    { id: 'Currency', label: T('Objetos monetarios', 'Currency'), entries: CUR.map(([id, es, en]) => [id, T(es, en)]) },
+    { id: 'Currency', label: T('Objetos monetarios', 'Currency'), entries: CUR.map(([id, es, en]) => [id, T(es, en), CUR_IMAGES[id]]) },
     { id: 'Runes', label: T('Runas', 'Runes'), entries: [['lesser-iron-rune', T('Runa de hierro inferior', 'Lesser Iron Rune')], ['iron-rune', T('Runa de hierro', 'Iron Rune')]] },
     { id: 'Essences', label: T('Esencias', 'Essences'), entries: [['lesser-essence-of-the-body', T('Esencia inferior del cuerpo', 'Lesser Essence of the Body')]] },
   ];
@@ -54,13 +66,13 @@
       instant: i % 3 !== 2, fee: i % 3 !== 2 ? 1200 + i * 350 : null, online: i === 5 ? 'afk' : 'online', whisper: i % 3 === 2 ? '@x hi' : null,
     };
     if (spear) {
-      return { ...base, name: ['Doom Thirst', 'Grim Song', 'Storm Goad', 'Rune Spike'][i % 4], typeLine: T('Lanza voladora', 'Flying Spear'), baseType: 'x', sockets: 2,
+      return { ...base, name: ['Doom Thirst', 'Grim Song', 'Storm Goad', 'Rune Spike'][i % 4], typeLine: T('Lanza voladora', 'Flying Spear'), image: SPEAR_IMAGE, baseType: 'x', sockets: 2,
         props: [prop('Lanza', 'Spear'), prop('Calidad', 'Quality', '+20%'), prop('Daño físico', 'Physical Damage', '212-394'), prop('Probabilidad de impacto crítico', 'Critical Hit Chance', '9.2%'), prop('Ataques por segundo', 'Attacks per Second', '1.88')],
         requirements: [prop('Nivel', 'Level', '78'), { name: T('Fue', 'Str'), values: ['50'], mode: 1 }, { name: T('Des', 'Dex'), values: ['127'], mode: 1 }],
         skills: [prop('Otorga la habilidad', 'Grants Skill', T('Lanzamiento de lanza', 'Spear Throw'))], dps: { total: 570 - i * 9, physical: 570 - i * 9, elemental: null },
         mods: [mod('rune', 1509134228, 'Daño físico aumentado un 40%', '40% increased Physical Damage', 40), mod('explicit', 1509134228, 'Daño físico aumentado un 162%', '162% increased Physical Damage', 162, 'P2'), mod('explicit', 1940865751, 'Agrega de 38 a 62 de daño físico', 'Adds 38 to 62 Physical Damage', 50, 'P1'), mod('explicit', 210067635, 'Velocidad de ataque aumentada un 24%', '24% increased Attack Speed', 24, 'S2')] };
     }
-    return { ...base, name: ['Doom Loop', 'Storm Knot', 'Grim Band', 'Rune Circle'][i % 4], typeLine: T('Anillo de rubí', 'Ruby Ring'), baseType: 'x', sockets: 0,
+    return { ...base, name: ['Doom Loop', 'Storm Knot', 'Grim Band', 'Rune Circle'][i % 4], typeLine: T('Anillo de rubí', 'Ruby Ring'), image: RING_IMAGE, baseType: 'x', sockets: 0,
       props: [prop('Anillo', 'Ring')], requirements: [prop('Nivel', 'Level', '65')], skills: [], dps: { total: null },
       mods: [
         mod('implicit', 3372524247, '+27% a la resistencia al fuego', '+27% to Fire Resistance', 27),
@@ -75,7 +87,7 @@
   const mod = (type, id, es, en, value, tier, affix, range) => ({ key: id, type, statId: `${type}.stat_${id}`, text: T(es, en), value, tier, affix, tierRange: range, tierMin: range ? parseInt(range, 10) : null, mins: pct(value, range ? parseInt(range, 10) : null) });
   const ring = {
     kind: 'item', id: 'x', lang: L, gameLang: L, currencyNames: names, baseCurrency: 'exalted', minMode: 'pct', autoSearch: true, time: Date.now(),
-    item: { rarity: 'rare', name: 'Viper Spiral', typeLine: T('Anillo de rubí', 'Ruby Ring'), baseType: T('Anillo de rubí', 'Ruby Ring'), category: 'accessory.ring', itemLevel: 81 },
+    item: { rarity: 'rare', name: 'Viper Spiral', typeLine: T('Anillo de rubí', 'Ruby Ring'), baseType: T('Anillo de rubí', 'Ruby Ring'), category: 'accessory.ring', image: RING_IMAGE, itemLevel: 81 },
     mods: [
       mod('implicit', 3372524247, '+25% a la resistencia al fuego', '+25% to Fire Resistance', 25),
       mod('explicit', 3299347043, '+112 a la vida máxima', '+112 to maximum Life', 112, 2, 'prefix', '100–119'),
@@ -87,9 +99,9 @@
     pseudo: [{ key: 'p0', statId: 'pseudo.pseudo_total_elemental_resistance', text: T('+103% total a las resistencias elementales', '+103% total Elemental Resistance'), value: 103, mins: pct(103) }],
   };
   const stack = { kind: 'stack', id: 's', lang: L, currencyNames: names, baseCurrency: 'exalted', autoSearch: true, time: Date.now(),
-    item: { staticId: 'annul', name: names.annul, stackSize: 4 }, ninja: { unit: { exalted: 148, divine: 3.2, chaos: 9.7 }, total: 592 } };
+    item: { staticId: 'annul', name: names.annul, stackSize: 4, image: CUR_IMAGES.annul }, ninja: { unit: { exalted: 148, divine: 3.2, chaos: 9.7 }, total: 592 } };
 
-  const handlers = { item: [], error: [], config: [], state: [] };
+  const handlers = { item: [], image: [], error: [], config: [], state: [] };
   const emit = (kind, data) => handlers[kind].forEach((cb) => cb(data));
   const pause = [];
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));

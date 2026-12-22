@@ -5,6 +5,10 @@
   const view = q.get('view') || 'item';
   const L = q.get('lang') === 'en' ? 'en' : 'es';
   const T = (es, en) => (L === 'en' ? en : es);
+  // Imágenes de GGG (sin red se ve la silueta).
+  const RING_IMAGE = 'https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvUmluZ3MvQmFzZXR5cGVzL1J1YnlSaW5nIiwidyI6MSwiaCI6MSwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/4f0e6f99c1/RubyRing.png';
+  const BOOTS_IMAGE = 'https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQXJtb3Vycy9Cb290cy9CYXNldHlwZXMvQm9vdHNJbnQwMyIsInciOjIsImgiOjIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/793e2fcccc/BootsInt03.png';
+  const ALCH_IMAGE = 'https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lVcGdyYWRlVG9SYXJlIiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/9b80b44821/CurrencyUpgradeToRare.png';
   const names = { exalted: T('Orbe exaltado', 'Exalted Orb'), divine: T('Orbe divino', 'Divine Orb'), chaos: T('Orbe de caos', 'Chaos Orb') };
   // Anillo copiado con Ctrl+C normal: tiers, prefijo/sufijo y rangos los calcula la app (src/tiers.js).
   const mods = window.POE.tiers.assignTiers([
@@ -29,7 +33,7 @@
   ];
   const item = {
     kind: 'item', id: 'x', lang: L, gameLang: 'en', currencyNames: names, baseCurrency: 'exalted', minMode: 'pct', autoSearch: true,
-    item: { itemClass: 'Rings', categoryLabel: T('Anillo', 'Ring'), rarity: 'rare', name: 'Viper Spiral', typeLine: 'Ruby Ring', baseType: 'Ruby Ring', category: 'accessory.ring', itemLevel: 81, quality: 0, sockets: 0 },
+    item: { itemClass: 'Rings', categoryLabel: T('Anillo', 'Ring'), rarity: 'rare', name: 'Viper Spiral', typeLine: 'Ruby Ring', baseType: 'Ruby Ring', category: 'accessory.ring', itemLevel: 81, quality: 0, sockets: 0, image: RING_IMAGE },
     mods, pseudo,
   };
   const people = ['Kaelthar', 'MirrorTier', 'AshenVault', 'Ruby_Merchant', 'Lysande', 'Oskarr', 'TwilightTrader', 'Vexmora', 'Goldenhand', 'Senna_Q'];
@@ -42,7 +46,7 @@
     const mod = (type, id, es, en, value, tier) => ({ type, statId: `${type}.stat_${id}`, value, text: T(es, en), ...(tier ? { tier } : {}) });
     return {
       id: `h${i}`, price: { amount: a, currency }, priceBase: currency === 'divine' ? base : a,
-      indexed: new Date(Date.now() - (i * 47 + 5) * 60e3).toISOString(), account: people[i], name: ['Doom Loop', 'Storm Knot', 'Grim Band', 'Rune Circle'][i % 4], typeLine: 'Ruby Ring', ilvl: 75 + (i % 7), corrupted: i === 6,
+      indexed: new Date(Date.now() - (i * 47 + 5) * 60e3).toISOString(), account: people[i], name: ['Doom Loop', 'Storm Knot', 'Grim Band', 'Rune Circle'][i % 4], typeLine: 'Ruby Ring', image: RING_IMAGE, ilvl: 75 + (i % 7), corrupted: i === 6,
       mods: [
         mod('implicit', 3372524247, '+27% a la resistencia al fuego', '+27% to Fire Resistance', 27),
         mod('explicit', 3299347043, '+128 a la vida máxima', '+128 to maximum Life', 128, 'P1'),
@@ -54,10 +58,10 @@
   };
   const ago = (m) => new Date(Date.now() - m * 60e3).toISOString();
   const HISTORY = [
-    { time: ago(2), name: 'Viper Spiral', base: 'Ruby Ring', category: T('Anillo', 'Ring'), rarity: 'rare', cat: 'accessory.ring', listings: 129, cheapest: 38, median: 50, currency: 'exalted' },
-    { time: ago(9), name: T('Orbe de alquimia', 'Orb of Alchemy'), base: '', category: T('Objetos monetarios apilables', 'Stackable Currency'), rarity: 'currency', cat: 'currency', listings: null, cheapest: 1.32, median: 1.32, currency: 'exalted', source: 'poe.ninja' },
+    { time: ago(2), name: 'Viper Spiral', base: 'Ruby Ring', category: T('Anillo', 'Ring'), rarity: 'rare', cat: 'accessory.ring', image: RING_IMAGE, listings: 129, cheapest: 38, median: 50, currency: 'exalted' },
+    { time: ago(9), name: T('Orbe de alquimia', 'Orb of Alchemy'), base: '', category: T('Objetos monetarios apilables', 'Stackable Currency'), rarity: 'currency', cat: 'currency', image: ALCH_IMAGE, listings: null, cheapest: 1.32, median: 1.32, currency: 'exalted', source: 'poe.ninja' },
     { time: ago(26), name: 'Morior Invictus', base: 'Torment Jacket', category: T('Armadura de cuerpo', 'Body Armour'), rarity: 'unique', cat: 'armour.chest', listings: 14, cheapest: 3, median: 4.5, currency: 'divine' },
-    { time: ago(48), name: 'Gale Stride', base: 'Lattice Sandals', category: T('Botas', 'Boots'), rarity: 'rare', cat: 'armour.boots', listings: 342, cheapest: 12, median: 19, currency: 'exalted' },
+    { time: ago(48), name: 'Gale Stride', base: 'Lattice Sandals', category: T('Botas', 'Boots'), rarity: 'rare', cat: 'armour.boots', image: BOOTS_IMAGE, listings: 342, cheapest: 12, median: 19, currency: 'exalted' },
     { time: ago(95), name: 'Expert Shortbow', base: '', category: T('Arco', 'Bow'), rarity: 'magic', cat: 'weapon.bow', listings: 57, cheapest: 2, median: 4, currency: 'exalted' },
     { time: ago(180), name: 'Ultimate Life Flask', base: '', category: T('Frasco de vida', 'Life Flask'), rarity: 'normal', cat: 'flask.life', listings: 1200, cheapest: 1, median: 1, currency: 'exalted' },
   ];
@@ -79,7 +83,7 @@
       return remote ? { on: true, phones: 1, links: [{ address: '192.168.1.50', url: 'http://192.168.1.50:41780/muestra2345678ab/', qr: QR }] } : { on: false };
     },
     async newRemoteCode() {},
-    onItem: (cb) => handlers.push(cb), onLoading() {}, onError() {},
+    onItem: (cb) => handlers.push(cb), onLoading() {}, onError() {}, onImage() {},
     onUpdate: (cb) => updateHandlers.push(cb),
     async checkUpdate() { await new Promise((r) => setTimeout(r, 300)); return UPDATE; },
     async installUpdate(onProgress) {
@@ -110,7 +114,7 @@
     async setConfig(p) { if ('remote' in p) remote = p.remote; return p; }, hide() {}, pin() {}, quit() {}, openUrl() {}, async openMarket() {},
   };
   const stack = { kind: 'stack', id: 's', lang: L, gameLang: 'en', currencyNames: names, baseCurrency: 'exalted',
-    item: { staticId: 'alch', name: T('Orbe de alquimia', 'Orb of Alchemy'), categoryLabel: T('Objetos monetarios apilables', 'Stackable Currency'), stackSize: 20 }, ninja: { unit: { exalted: 1.32, divine: 0.029, chaos: 0.087 }, total: 26.4 } };
+    item: { staticId: 'alch', name: T('Orbe de alquimia', 'Orb of Alchemy'), categoryLabel: T('Objetos monetarios apilables', 'Stackable Currency'), stackSize: 20, image: ALCH_IMAGE }, ninja: { unit: { exalted: 1.32, divine: 0.029, chaos: 0.087 }, total: 26.4 } };
   window.__mockItem = () => handlers.forEach((h) => h(item));
   window.__mockStack = () => handlers.forEach((h) => h(stack));
   setTimeout(async () => {

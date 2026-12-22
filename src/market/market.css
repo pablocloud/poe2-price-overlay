@@ -69,6 +69,7 @@
 .mk button.toggle:hover { color: var(--text); background: var(--surface-2); }
 .mk button.toggle.active { color: var(--gold-hi); background: rgba(232, 182, 90, .14); border-color: rgba(232, 182, 90, .42); }
 .toggle .coin { margin: 0; }
+.cur-pic { flex: none; display: inline-grid; place-items: center; width: 22px; height: 22px; vertical-align: middle; }
 .panel { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 14px; margin-top: 12px; align-items: start; }
 .filter-col, .stat-col { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; min-width: 0; }
 .form-actions { display: flex; align-items: center; gap: 10px; margin: 14px 0 20px; }
@@ -153,6 +154,11 @@
 .card[data-rarity=unique] { --tint: 224, 138, 69; } .card[data-rarity=currency] { --tint: 210, 194, 148; }
 .card-item { display: grid; gap: 5px; align-content: start; min-width: 0; font-size: 13px; }
 .card-name { font: 600 17px/1.2 var(--serif); overflow-wrap: anywhere; }
+.card-head { display: flex; align-items: flex-start; gap: 11px; min-width: 0; }
+.card-pic { flex: none; display: grid; justify-items: center; width: 56px; min-height: 47px; }
+.card-pic .pic { width: auto; height: auto; max-width: 56px; max-height: 92px; }
+.card-pic:empty { display: none; }
+.card-title { display: grid; gap: 5px; min-width: 0; }
 .card-base { font: 14px/1.2 var(--serif); opacity: .75; margin-top: -3px; }
 .card ul { list-style: none; margin: 0; padding: 0; }
 .props { color: var(--muted); display: grid; gap: 2px; }

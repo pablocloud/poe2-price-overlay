@@ -1,6 +1,7 @@
 'use strict';
 // npm run preview: sirve la interfaz con datos de ejemplo (scripts/preview/mock.js)
-// en http://127.0.0.1:5178/renderer/index.html, sin Tauri ni red.
+// en http://127.0.0.1:5178/renderer/index.html, sin Tauri ni red
+// (salvo las imágenes de los objetos, que vienen de web.poecdn.com).
 // y la web de mercado en http://127.0.0.1:5178/market/index.html (parámetros en mock-market.js).
 // Parámetros de la ventana: ?view=empty|item|similar|compare|stack  &lang=en|es  &settings=1  &phone=1 (como se ve en el móvil)
 const http = require('node:http');

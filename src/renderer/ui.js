@@ -26,6 +26,17 @@
     node.classList.add(cls);
   }
 
+  // Imagen de un objeto (web.poecdn.com). Mientras no la haya, o si no carga, se ve `fallback`.
+  // Sin referrer: la dirección de la página lleva el código secreto de la segunda pantalla.
+  function picture(url, fallback = null) {
+    if (!url) return fallback;
+    const img = el('img', {
+      class: 'pic', alt: '', draggable: 'false', decoding: 'async', loading: 'lazy', referrerpolicy: 'no-referrer',
+      onerror: () => (fallback ? img.replaceWith(fallback) : img.remove()), src: url,
+    });
+    return img;
+  }
+
   // Moneda de color para las divisas base (dibujada con CSS, sin imágenes del juego).
   const COINS = ['exalted', 'divine', 'chaos'];
   const coin = (currency) => (COINS.includes(currency) ? el('i', { class: `coin ${currency}` }) : null);
@@ -84,5 +95,5 @@
     return { fmtNum, moneyNode, timeAgo };
   }
 
-  window.UI = { el, errorText, highlight, replay, coin, tierClass, listingTierChip, avatar, renderBudget, format };
+  window.UI = { el, errorText, highlight, replay, picture, coin, tierClass, listingTierChip, avatar, renderBudget, format };
 }());
