@@ -88,7 +88,7 @@ AppImage: `chmod +x POE2-Price-Overlay-Linux.AppImage` and run it. The always-on
 ## Features
 
 ### The price, front and centre
-A big card shows the cheapest listing and the median of the 10 cheapest, a liquidity badge (how many listings there are) and a strip with how those 10 prices are spread out, so one lowball listing does not fool you. Prices listed in other currencies are converted to exalted, divine or chaos orbs with poe.ninja rates.
+A card shows the cheapest listing and the median of the 10 cheapest, the number of listings (with a coloured dot for liquidity) and a strip with how those 10 prices are spread out, so one lowball listing does not fool you. Prices listed in other currencies are converted to exalted, divine or chaos orbs with poe.ninja rates.
 
 ### Tiers for every affix
 Even with a plain Ctrl+C, the app works out each affix's tier from its value with the PoE2 mod tables, tells prefixes from suffixes and shows the tier range on hover.
@@ -111,7 +111,7 @@ Listings show GGG's own tier for each affix, merged lines included (`P7+S2`). Im
 
 <table>
 <tr>
-<td width="50%"><img src="docs/screenshots/compare.png" alt="Comparing searches"></td>
+<td width="50%"><img src="docs/screenshots/similar.png" alt="Similar items when nobody sells an exact match"><br><br><img src="docs/screenshots/compare.png" alt="Comparing searches"></td>
 <td width="50%"><img src="docs/screenshots/history.png" alt="History of checked items"><br><br><img src="docs/screenshots/settings.png" alt="Settings"></td>
 </tr>
 </table>
@@ -177,8 +177,9 @@ npm install
 npm start           # run in development mode
 npm run build       # installer for the current system, in src-tauri/target/release/bundle/
 npm test            # unit tests (no network)
-npm run smoke       # end-to-end test with the real app and API (uses 2–3 searches)
+npm run smoke       # end-to-end test with the real app and API (uses about 5 searches)
 npm run preview     # UI with sample data in the browser, no Tauri or network needed
+npm run try         # copies a sample item to try the running app without the game
 npm run assets      # regenerate icons, installer background, screenshots and banner (macOS + Chrome)
 npm run tiers       # refresh the tier table (src/tiers-data.js) after a game patch
 npm run check-tiers # compare calculated tiers with GGG's on real listings (a few API requests)

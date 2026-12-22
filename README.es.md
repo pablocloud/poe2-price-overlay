@@ -88,7 +88,7 @@ AppImage: `chmod +x POE2-Price-Overlay-Linux.AppImage` y ejecútala. La ventana 
 ## Qué hace
 
 ### El precio, a la vista
-Una tarjeta grande muestra el anuncio más barato y la mediana de los 10 más baratos, un indicador de liquidez (cuántos anuncios hay) y una franja con el reparto de esos 10 precios, para que un anuncio tirado de precio no te engañe. Los precios en otras divisas se convierten a exaltados, divinos o caos con los tipos de cambio de poe.ninja.
+Una tarjeta muestra el anuncio más barato y la mediana de los 10 más baratos, el número de anuncios (con un punto de color según la liquidez) y una franja con el reparto de esos 10 precios, para que un anuncio tirado de precio no te engañe. Los precios en otras divisas se convierten a exaltados, divinos o caos con los tipos de cambio de poe.ninja.
 
 ### Tier de todos los afijos
 También con Ctrl+C normal, la app calcula el tier de cada afijo por su valor con las tablas de modificadores de PoE2, distingue prefijos y sufijos y enseña el rango del tier al pasar el ratón.
@@ -111,8 +111,8 @@ En los anuncios se ve el tier que da GGG para cada afijo, también en las línea
 
 <table>
 <tr>
-<td width="50%"><img src="docs/screenshots/history-es.png" alt="Historial de objetos consultados"></td>
-<td width="50%"><img src="docs/screenshots/settings-es.png" alt="Ajustes"></td>
+<td width="50%"><img src="docs/screenshots/similar-es.png" alt="Objetos parecidos cuando nadie vende uno igual"></td>
+<td width="50%"><img src="docs/screenshots/history-es.png" alt="Historial de objetos consultados"><br><br><img src="docs/screenshots/settings-es.png" alt="Ajustes"></td>
 </tr>
 </table>
 
@@ -177,8 +177,9 @@ npm install
 npm start           # modo desarrollo
 npm run build       # instalador del sistema actual, en src-tauri/target/release/bundle/
 npm test            # pruebas unitarias (sin red)
-npm run smoke       # prueba de extremo a extremo con la app y la API reales (gasta 2-3 búsquedas)
+npm run smoke       # prueba de extremo a extremo con la app y la API reales (gasta unas 5 búsquedas)
 npm run preview     # interfaz con datos de ejemplo en el navegador, sin Tauri ni red
+npm run try         # copia un objeto de ejemplo para probar la app abierta, sin el juego
 npm run assets      # regenera iconos, fondo del instalador, capturas y portada (macOS + Chrome)
 npm run tiers       # actualiza la tabla de tiers (src/tiers-data.js) tras un parche del juego
 npm run check-tiers # compara los tiers calculados con los de GGG en anuncios reales (pocas peticiones a la API)
