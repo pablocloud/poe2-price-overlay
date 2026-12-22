@@ -15,14 +15,17 @@
 
   const { parseItem, cleanMarkup } = POE.parser;
   const { StatIndex, computePseudo, renderStat, modValue } = POE.stats;
-  const { buildQuery, buildExchangeQuery, findSimilar, categoryFor, resolveBaseType, defaultMin } = POE.query;
+  const { buildQuery, buildExchangeQuery, findSimilar, findPartial, categoryFor, resolveBaseType, defaultMin } = POE.query;
   const { TradeClient } = POE.trade;
   const { PriceBook, roundPrice } = POE.prices;
   const { History, toCSV } = POE.history;
   const { assignTiers } = POE.tiers;
   const { t, normalizeLang, LANGS } = I18N;
 
+  const { cleanBody, canonical, summarize } = POE.market;
+
   const TOGGLE_HOTKEY = 'Alt+Shift+P';
+  const MARKET_HOTKEY = 'Alt+Shift+Y';
   const DATA_TTL_MS = 24 * 60 * 60 * 1000;
   const SEARCH_CACHE_MS = 3 * 60 * 1000;
   const SIMILAR_MAX_WAIT = 11 * 1000; // al buscar parecidos se espera a que pase la ventana corta de GGG (10 s)
@@ -74,6 +77,7 @@
     remoteCode: null,         // código secreto de la dirección que abre el móvil
     remotePort: POE.remote.DEFAULT_PORT,
     phoneOnly: false,         // con un móvil conectado, no abrir la ventana del PC al copiar
+    market: false,            // la web de mercado se ha abierto alguna vez: el servidor local arranca con la app
   };
   let config = { ...DEFAULTS };
 
@@ -103,6 +107,7 @@
   function syncTray() {
     return invoke('set_tray_labels', {
       show: t(config.lang, 'tray.show', { hotkey: TOGGLE_HOTKEY }),
+      market: t(config.lang, 'tray.market', { hotkey: MARKET_HOTKEY }),
       quit: t(config.lang, 'tray.quit'),
       tooltip: t(config.lang, 'appTitle'),
     });
@@ -129,21 +134,22 @@
     for (const cb of handlers[kind]) cb(payload);
   }
 
-  // ---------- Segunda pantalla ----------
-  // El servidor está en Rust (src-tauri/src/remote.rs); aquí se decide qué se envía al móvil
-  // y se atiende lo que pide (POE.remote.answer). Las búsquedas las hace siempre el PC.
+  // ---------- Segunda pantalla y web de mercado ----------
+  // El servidor está en Rust (src-tauri/src/remote.rs); aquí se decide qué se envía al móvil o a la
+  // web y se atiende lo que piden (POE.remote.answer). Las búsquedas las hace siempre la app.
+  const serving = () => config.remote || config.market;
   let remoteError = null;
   let pushing = Promise.resolve(); // de una en una, para que lleguen en orden
   function pushToPhones(kind, data) {
-    if (config.remote) pushing = pushing.then(() => invoke('remote_push', { kind, data })).catch(() => {});
+    if (serving()) pushing = pushing.then(() => invoke('remote_push', { kind, data })).catch(() => {});
   }
 
   async function syncRemote() {
     remoteError = null;
-    if (!config.remote) { await invoke('remote_stop'); return; }
+    if (!serving()) { await invoke('remote_stop'); return; }
     try {
       if (!config.remoteCode) config.remoteCode = POE.remote.newCode();
-      const { port } = await invoke('remote_start', { code: config.remoteCode, port: config.remotePort });
+      const { port } = await invoke('remote_start', { code: config.remoteCode, port: config.remotePort, lan: config.remote });
       config.remotePort = port; // si el de siempre estaba ocupado, se queda con el nuevo
       await saveConfig();
       if (currentItem) pushToPhones('item', currentItem);
@@ -160,6 +166,20 @@
       data = err.message;
     }
     await invoke('remote_reply', { id, ok, data: data ?? null });
+  }
+
+  // Web de mercado: se abre en el navegador, servida solo en este equipo (o también en la red
+  // local si la segunda pantalla está encendida).
+  async function openMarket() {
+    config.market = true;
+    await syncRemote();
+    if (remoteError) throw new Error(t(config.lang, 'market.openFailed', { error: remoteError }));
+    return invoke('market_open');
+  }
+  // ¿Hay alguna pestaña abierta? Entonces lo que se copia se busca allí y no en la ventana.
+  async function marketOpen() {
+    if (!serving()) return false;
+    try { return (await invoke('remote_info')).webs > 0; } catch { return false; }
   }
 
   const qrs = new Map(); // dirección -> código QR
@@ -225,6 +245,7 @@
           }
         }
         return {
+          raw: { stats, items, statics, filters }, // para la web de mercado
           statIndex: new StatIndex(stats),
           baseTypes: [...new Set(items.flatMap((g) => g.entries.map((e) => e.type)))],
           staticNames,
@@ -302,6 +323,8 @@
         baseCurrency: config.baseCurrency,
         minMode: config.minMode,
         autoSearch: config.autoSearch,
+        time: Date.now(),
+        marketOpen: await marketOpen(),
         item: {
           itemClass: parsed.itemClass,
           categoryLabel: (category && ud.categoryNames[category]) || parsed.itemClass,
@@ -383,6 +406,8 @@
       gameLang: parsed.lang,
       currencyNames: ud.staticNames,
       baseCurrency: config.baseCurrency,
+      autoSearch: config.autoSearch,
+      time: Date.now(),
       item: {
         staticId,
         name: ud.staticNames[staticId] || parsed.typeLine,
@@ -418,7 +443,7 @@
     return { type, text, statId: m.hash ? m.hash.replace(/^stat\./, '') : null, value: modValue(text) };
   }
 
-  function simplifyListing(entry, statIndex) {
+  function simplifyListing(entry, statIndex, full = false) {
     const { listing, item } = entry;
     const price = listing.price || null;
     return {
@@ -432,10 +457,11 @@
       ilvl: item.ilvl,
       corrupted: Boolean(item.corrupted),
       mods: [
+        ...(item.enchantMods || []).map((m) => listingMod('enchant', m)),
         ...(item.implicitMods || []).map((m) => listingMod('implicit', m)),
         ...(item.runeMods || []).map((m) => listingMod('rune', m)),
         ...statIndex.uncross(item.explicitMods || []).map((m) => ({
-          ...listingMod('explicit', m),
+          ...listingMod(full && m.domain ? m.domain : 'explicit', m),
           // Tier de cada afijo de la línea ("P2", o "P7+S2" si el juego suma dos afijos en ella).
           tier: m.mods && m.mods.length ? m.mods.map((x) => x.tier).filter(Boolean).join('+') || null : null,
         })),
@@ -443,6 +469,32 @@
         ...(item.fracturedMods || []).map((m) => listingMod('fractured', m)),
         ...(item.craftedMods || []).map((m) => listingMod('crafted', m)),
       ],
+      ...(full ? listingDetails(entry) : {}),
+    };
+  }
+
+  // Lo que añade la web de mercado: propiedades, requisitos y datos del vendedor.
+  function listingDetails({ listing, item }) {
+    const line = (p) => ({ name: cleanMarkup(p.name || ''), values: (p.values || []).map((v) => cleanMarkup(String(v[0]))), mode: p.displayMode || 0 });
+    const account = listing.account || {};
+    const extended = item.extended || {};
+    const stat = (n) => (Number.isFinite(n) && n > 0 ? Math.round(n * 10) / 10 : null);
+    return {
+      rarity: String(item.rarity || 'Normal').toLowerCase(),
+      baseType: item.baseType,
+      quantity: item.stackSize || null,
+      props: (item.properties || []).map(line),
+      requirements: (item.requirements || []).map(line),
+      skills: (item.grantedSkills || []).map(line),
+      sockets: (item.sockets || []).length,
+      unidentified: item.identified === false,
+      flags: ['mirrored', 'sanctified', 'fractured', 'desecrated'].filter((f) => item[f]),
+      dps: { total: stat(extended.dps), physical: stat(extended.pdps), elemental: stat(extended.edps) },
+      instant: listing.fee != null, // con tarifa en oro: compra inmediata; sin ella, en persona
+      fee: listing.fee ?? null,
+      online: account.online ? account.online.status || 'online' : null,
+      character: account.lastCharacterName || null,
+      whisper: listing.fee == null ? listing.whisper || null : null,
     };
   }
 
@@ -450,7 +502,7 @@
   const listingCache = new Map();
   const searchCache = new Map();
 
-  async function fetchAll(hashes, queryId) {
+  async function fetchAll(hashes, queryId, full = false) {
     const missing = hashes.filter((h) => !listingCache.has(`${config.lang}:${h}`));
     for (let i = 0; i < missing.length; i += 10) {
       const got = await client.fetchListings(config.lang, missing.slice(i, i + 10), queryId);
@@ -458,25 +510,47 @@
     }
     if (listingCache.size > 2000) listingCache.clear();
     const { statIndex } = await dataFor(config.lang);
-    return hashes.map((h) => listingCache.get(`${config.lang}:${h}`)).filter(Boolean).map((e) => simplifyListing(e, statIndex));
-  }
-
-  // Más barato y mediana de los anuncios mostrados, en la divisa base si se puede.
-  // La API ordena por precio ya normalizado, así que la mediana es el anuncio del medio.
-  function summarize(listings) {
-    const priced = listings.filter((l) => l.price);
-    if (!priced.length) return { cheapest: null, median: null };
-    const pick = (l) => (l.priceBase != null
-      ? { value: l.priceBase, currency: config.baseCurrency }
-      : { value: l.price.amount, currency: l.price.currency });
-    return { cheapest: pick(priced[0]), median: pick(priced[Math.floor((priced.length - 1) / 2)]) };
+    return hashes.map((h) => listingCache.get(`${config.lang}:${h}`)).filter(Boolean).map((e) => simplifyListing(e, statIndex, full));
   }
 
   const budget = () => client.limiter.budget('search');
 
+  // Búsqueda en GGG con caché de 3 minutos. Las idénticas que coinciden en el tiempo (ventana, móvil
+  // y web) se envían una sola vez. Devuelve {res, cached}.
+  const sending = new Map();
+  let sentSearches = 0; // peticiones de búsqueda enviadas a GGG (para las pruebas)
+  async function cachedSearch(lang, league, body, options) {
+    const { name, type, term } = body.query;
+    // Sin nombres de objeto da igual en qué web se busque.
+    const key = `${league}|${name || type || term ? lang : ''}|${canonical(body)}`;
+    const hit = searchCache.get(key);
+    if (hit && Date.now() - hit.time < SEARCH_CACHE_MS) return { res: hit.res, cached: true };
+    if (!sending.has(key)) {
+      sentSearches++;
+      sending.set(key, client.search(lang, league, body, options)
+        .then((res) => { searchCache.set(key, { time: Date.now(), res }); return res; })
+        .finally(() => sending.delete(key)));
+    }
+    return { res: await sending.get(key), cached: false };
+  }
+
+  // Anota el precio encontrado en la entrada del historial del objeto.
+  function recordSearch(id, { league, total, summary, modsUsed, similar }) {
+    return history.upsert(id, {
+      time: new Date().toISOString(),
+      league,
+      listings: total,
+      cheapest: summary.cheapest && summary.cheapest.value,
+      median: summary.median && summary.median.value,
+      currency: summary.median && summary.median.currency,
+      modsUsed,
+      similar,
+      source: 'trade',
+    });
+  }
+
   // El PC y el móvil buscan a la vez al copiar un objeto: la misma búsqueda se hace una sola vez.
   const searches = new Map();
-  let sentSearches = 0; // peticiones de búsqueda enviadas a GGG (para las pruebas)
   function search(spec, onProgress = () => {}) {
     // Se compara la consulta final: lo que llega del móvil trae los campos en otro orden.
     const body = currentItem && currentItem.kind === 'item' ? buildQuery({ ...spec, item: currentItem.item }) : null;
@@ -505,14 +579,8 @@
     const run = async (partial, options) => {
       // Se ha copiado otro objeto entretanto: no se gastan más peticiones en este.
       if (!currentItem || currentItem.id !== target.id) throw new Error('cancelled');
-      const body = buildQuery({ ...partial, item: target.item });
-      const key = `${league}|${target.gameLang}|${JSON.stringify(body)}`;
-      const hit = searchCache.get(key);
-      if (hit && Date.now() - hit.time < SEARCH_CACHE_MS) return hit.res;
-      fromCache = false;
-      sentSearches++;
-      const res = await client.search(target.gameLang, league, body, options);
-      searchCache.set(key, { time: Date.now(), res });
+      const { res, cached } = await cachedSearch(target.gameLang, league, buildQuery({ ...partial, item: target.item }), options);
+      if (!cached) fromCache = false;
       return res;
     };
     try {
@@ -533,19 +601,9 @@
       }
       await ensurePrices();
       const listings = res.result.length ? await fetchAll(res.result.slice(0, 10), res.id) : [];
-      const summary = summarize(listings);
+      const summary = summarize(listings, config.baseCurrency);
       const approximate = Boolean(similar && similar.kind !== 'limited');
-      await history.upsert(target.id, {
-        time: new Date().toISOString(),
-        league,
-        listings: res.total,
-        cheapest: summary.cheapest && summary.cheapest.value,
-        median: summary.median && summary.median.value,
-        currency: summary.median && summary.median.currency,
-        modsUsed: approximate ? similar.need : spec.stats.length,
-        similar: approximate,
-        source: 'trade',
-      });
+      await recordSearch(target.id, { league, total: res.total, summary, modsUsed: approximate ? similar.need : spec.stats.length, similar: approximate });
       return {
         queryId: res.id,
         total: res.total,
@@ -572,6 +630,143 @@
     }
   }
 
+  // ---------- Web de mercado ----------
+  // Lo que necesita el formulario: filtros, objetos, atributos y divisas de GGG, en el idioma de la app.
+  async function marketData() {
+    try {
+      const [{ raw }] = await Promise.all([dataFor(config.lang), ensureLeagues()]);
+      return {
+        lang: config.lang,
+        league: config.league,
+        leagues,
+        baseCurrency: config.baseCurrency,
+        currencies: BASE_CURRENCIES,
+        filters: raw.filters,
+        items: raw.items,
+        stats: raw.stats.map((g) => ({ id: g.id, label: g.label, entries: g.entries.map((e) => [e.id, e.text]) })),
+        statics: raw.statics.map((g) => ({ id: g.id, label: g.label, entries: g.entries.filter((e) => e.id && e.text).map((e) => [e.id, e.text]) }))
+          .filter((g) => g.label && g.entries.length),
+        budget: budget(),
+      };
+    } catch (err) {
+      throw new Error(t(config.lang, 'error.data', { message: localizedError(err).message }));
+    }
+  }
+
+  const marketLeague = (league) => (leagues && leagues.includes(league) ? league : config.league);
+  const marketLang = (lang) => (lang in LANGS ? lang : config.lang);
+
+  // body: consulta de la API de trade (src/market.js). similar: si no hay ninguno con todos los
+  // atributos, buscar los que tienen casi todos. itemId: objeto copiado, para el historial.
+  async function marketSearch({ body, league: wanted, lang, similar: wantSimilar, itemId }, onProgress = () => {}) {
+    try {
+      const clean = cleanBody(body);
+      await ensureLeagues();
+      const league = marketLeague(wanted);
+      let fromCache = true;
+      const run = async (b, options) => {
+        const { res, cached } = await cachedSearch(marketLang(lang), league, b, options);
+        if (!cached) fromCache = false;
+        return res;
+      };
+      let res = await run(clean);
+      let similar = null;
+      const [group, ...others] = clean.query.stats || [];
+      const of = group && group.type === 'and' && !others.length ? (group.filters || []).length : 0;
+      if (!res.total && wantSimilar && of > 1) {
+        onProgress('similar');
+        const atLeast = (need) => ({ ...clean, query: { ...clean.query, stats: [{ ...group, type: 'count', value: { min: need } }] } });
+        try {
+          const found = await findPartial(of, (need) => run(atLeast(need), { maxWait: SIMILAR_MAX_WAIT }));
+          if (found) {
+            res = found.res;
+            similar = { kind: 'partial', need: found.need, of };
+          }
+        } catch (err) {
+          if (err.code !== 'error.rateLimit') throw err;
+          similar = { kind: 'limited', seconds: err.params.seconds };
+        }
+      }
+      await ensurePrices();
+      const found = res.result.length ? await fetchAll(res.result.slice(0, 10), res.id, true) : [];
+      // Solo ordenando por precio los primeros anuncios son los más baratos.
+      const summary = clean.sort.price === 'asc' ? summarize(found, config.baseCurrency) : { cheapest: null, median: null };
+      if (summary.median && currentItem && currentItem.kind === 'item' && currentItem.id === itemId) {
+        const approximate = Boolean(similar && similar.kind === 'partial');
+        await recordSearch(itemId, { league, total: res.total, summary, modsUsed: approximate ? similar.need : of, similar: approximate });
+      }
+      return {
+        queryId: res.id, league, total: res.total, hashes: res.result, listings: found, summary, similar, fromCache,
+        budget: budget(), url: client.webUrl(config.lang, league, res.id),
+      };
+    } catch (err) {
+      throw localizedError(err);
+    }
+  }
+
+  async function marketListings({ queryId, hashes }) {
+    try {
+      const ids = (Array.isArray(hashes) ? hashes : []).filter((h) => /^[0-9a-f]{64}$/.test(h)).slice(0, 10);
+      await ensurePrices();
+      return { listings: ids.length ? await fetchAll(ids, String(queryId), true) : [] };
+    } catch (err) {
+      throw localizedError(err);
+    }
+  }
+
+  // Cambio a granel entre dos listas de divisas u objetos apilables.
+  async function marketExchange({ want, have, minimum, league: wanted }) {
+    try {
+      const { staticNames } = await dataFor(config.lang);
+      await ensureLeagues();
+      const league = marketLeague(wanted);
+      const known = (list) => (Array.isArray(list) ? list : []).filter((id) => Object.hasOwn(staticNames, id)).slice(0, 20);
+      const [wants, haves] = [known(want), known(have)];
+      if (!wants.length || !haves.length) throw Object.assign(new Error('nothing to exchange'), { code: 'market.exchangeEmpty' });
+      await ensurePrices(true);
+      const convert = (amount, from, to) => roundPrice(prices.convert(league, amount, from, to));
+      const res = await client.exchange(config.lang, league, buildExchangeQuery(wants, haves, { minimum: Math.max(0, Math.floor(Number(minimum))) || undefined }));
+      return {
+        total: res.total,
+        offers: exchangeOffers(res, league).slice(0, 50),
+        // Lo que vale en poe.ninja una unidad de cada cosa que quieres, en la divisa base.
+        ninja: wants.map((id) => ({ id, value: convert(1, id, config.baseCurrency) })).filter((n) => n.value != null),
+        url: exchangeUrl(league, res.id),
+      };
+    } catch (err) {
+      throw localizedError(err);
+    }
+  }
+
+  const exchangeUrl = (league, id) => `${client.site(config.lang)}/trade2/exchange/poe2/${encodeURIComponent(league)}/${id}`;
+
+  // Ofertas de la respuesta de GGG, de la más barata a la más cara.
+  function exchangeOffers(res, league) {
+    const offers = [];
+    for (const { listing } of Object.values(res.result || {})) {
+      if (!listing) continue;
+      const account = listing.account || {};
+      for (const o of listing.offers || []) {
+        const per = o.exchange.amount / o.item.amount;
+        // Mensaje para el vendedor, ya con las cantidades: «… {0} … {1} …»
+        const part = (side) => String(side.whisper || '').replace('{0}', side.amount);
+        offers.push({
+          per: roundPrice(per),
+          currency: o.exchange.currency,
+          perBase: roundPrice(prices.convert(league, per, o.exchange.currency, config.baseCurrency)),
+          stock: o.item.stock,
+          account: account.name,
+          indexed: listing.indexed,
+          get: { id: o.item.currency, amount: o.item.amount },
+          pay: { id: o.exchange.currency, amount: o.exchange.amount },
+          online: account.online ? account.online.status || 'online' : null,
+          whisper: listing.whisper ? listing.whisper.replace('{0}', part(o.item)).replace('{1}', part(o.exchange)) : null,
+        });
+      }
+    }
+    return offers.sort((a, b) => (a.perBase ?? Infinity) - (b.perBase ?? Infinity));
+  }
+
   // Ofertas del mercado de cambio para el objeto apilable actual.
   async function exchange() {
     if (!currentItem || currentItem.kind !== 'stack') throw new Error(t(config.lang, 'error.noItem'));
@@ -580,26 +775,7 @@
       const have = BASE_CURRENCIES.filter((c) => c !== want);
       const res = await client.exchange(config.lang, config.league, buildExchangeQuery(want, have));
       await ensurePrices();
-      const offers = [];
-      for (const r of Object.values(res.result || {})) {
-        for (const o of (r.listing && r.listing.offers) || []) {
-          const per = o.exchange.amount / o.item.amount;
-          offers.push({
-            per: roundPrice(per),
-            currency: o.exchange.currency,
-            perBase: toBase(per, o.exchange.currency),
-            stock: o.item.stock,
-            account: r.listing.account && r.listing.account.name,
-            indexed: r.listing.indexed,
-          });
-        }
-      }
-      offers.sort((a, b) => (a.perBase ?? Infinity) - (b.perBase ?? Infinity));
-      return {
-        total: res.total,
-        offers: offers.slice(0, 20),
-        url: `${client.site(config.lang)}/trade2/exchange/poe2/${encodeURIComponent(config.league)}/${res.id}`,
-      };
+      return { total: res.total, offers: exchangeOffers(res, config.league).slice(0, 20), url: exchangeUrl(config.league, res.id) };
     } catch (err) {
       throw localizedError(err);
     }
@@ -652,6 +828,7 @@
       ...config,
       leagues: leagues || [],
       hotkey: TOGGLE_HOTKEY,
+      marketHotkey: MARKET_HOTKEY,
       version: info.version,
       langs: Object.entries(LANGS).map(([id, l]) => ({ id, label: l.label })),
       currencies: BASE_CURRENCIES.map((id) => ({ id, label: names[id] || id })),
@@ -672,6 +849,7 @@
     // Cambios que alteran lo que se muestra: se rehace el objeto actual sin buscar de nuevo.
     const relocalize = config.lang !== before.lang || config.baseCurrency !== before.baseCurrency
       || config.league !== before.league;
+    if (relocalize) pushToPhones('config', { lang: config.lang, league: config.league, baseCurrency: config.baseCurrency });
     if (relocalize && lastItemText) handleItemText(lastItemText, { relocalize: true });
     return config;
   }
@@ -737,6 +915,8 @@
     // la mueves o la cambias de tamaño (se guarda medio segundo después).
     await listen('item-copied', (e) => handleItemText(e.payload));
     await listen('remote-call', (e) => answerPhone(e.payload));
+    // Alt+Shift+Y o la bandeja
+    await listen('open-market', () => openMarket().catch((err) => emit('error', { message: err.message })));
     await syncRemote();
     await listen('bounds-changed', (e) => {
       config.bounds = e.payload;
@@ -772,6 +952,11 @@
     setConfig: async (patch) => { await ready; return setConfig(patch); },
     remoteInfo: async () => { await ready; return remoteInfo(); },
     newRemoteCode: async () => { await ready; return newRemoteCode(); },
+    openMarket: async () => { await ready; return openMarket(); },
+    marketData: async () => { await ready; return marketData(); },
+    marketSearch: async (request, onProgress) => { await ready; return marketSearch(request, onProgress); },
+    marketListings: async (request) => { await ready; return marketListings(request); },
+    marketExchange: async (request) => { await ready; return marketExchange(request); },
     hide: () => invoke('hide_overlay'),
     pin: (value) => { pinned = Boolean(value); syncNative(); },
     quit: () => invoke('quit_app'),

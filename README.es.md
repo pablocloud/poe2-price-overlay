@@ -25,6 +25,7 @@
 - 🛒 **Lo que puedes comprar ahora**: busca a la vez compra instantánea y trato en persona con vendedores conectados.
 - 🪶 **Ligera**: un instalador pequeño, hecho con [Tauri](https://tauri.app), que usa el navegador del sistema en vez de llevar uno dentro.
 - 🧭 **No estorba**: siempre encima, no le quita el foco al juego y te devuelve el portapapeles después de leer el objeto.
+- 🔎 **Un mercado completo en el navegador**: busca como en la web de trade, por objeto, atributos y filtros. Con él abierto, los objetos que copies se buscan ahí.
 - 📱 **Segunda pantalla**: ábrela en el móvil por la wifi y verás también ahí cada objeto que copies, sin instalar nada.
 - 🌍 **En español e inglés**: toda la interfaz, los afijos y los anuncios. El idioma del juego se detecta solo.
 - 🔄 **Se actualiza sola**: cuando sale una versión nueva te cuenta qué cambia y la instala con un clic.
@@ -85,6 +86,7 @@ AppImage: `chmod +x POE2-Price-Overlay-Linux.AppImage` y ejecútala. La ventana 
 | `Ctrl+C` en el juego | Tasa el objeto bajo el cursor |
 | `Ctrl+Alt+C` en el juego | Lo mismo, con los tiers exactos que da el juego |
 | `Alt+Shift+P` | Muestra u oculta la ventana |
+| `Alt+Shift+Y` | Abre el [mercado](#mercado-en-el-navegador) en el navegador |
 | `Enter` / `Esc` | Buscar / ocultar |
 
 ## Qué hace
@@ -117,6 +119,28 @@ En los anuncios se ve el tier que da GGG para cada afijo, también en las línea
 <tr>
 <td width="50%"><img src="docs/screenshots/similar-es.png" alt="Objetos parecidos cuando nadie vende uno igual"><br><br><img src="docs/screenshots/compare-es.png" alt="Comparación de búsquedas"></td>
 <td width="50%"><img src="docs/screenshots/history-es.png" alt="Historial de objetos consultados"><br><br><img src="docs/screenshots/settings-es.png" alt="Ajustes"></td>
+</tr>
+</table>
+
+### Mercado en el navegador
+Una página organizada como la web oficial de trade, para las búsquedas que no caben en una ventana pequeña. Ábrela con **Alt+Shift+Y**, con el botón de la parte superior de la ventana o desde el icono de la bandeja.
+
+- **Copia un objeto y se abre ahí.** Con la página abierta, Ctrl+C en el juego rellena la búsqueda con los atributos del objeto y muestra los anuncios, y la ventana superpuesta no molesta. Al cerrar la página, la ventana vuelve a salir.
+- **Busca desde cero**: elige el objeto por nombre, base o categoría, añade cualquier atributo con su mínimo y su máximo y usa los mismos filtros que la web de trade (equipamiento, requisitos, final del juego, misceláneos y precio).
+- **Grupos de atributos**: todos estos, ninguno de estos, al menos unos cuantos, o dentro de un rango solo si el objeto los tiene.
+- **Ordena** por precio, DPS, armadura, evasión, escudo de energía, nivel de objeto, más recientes o cualquier atributo que estés buscando.
+- Cada anuncio muestra sus propiedades, el DPS, el tier de cada afijo, el precio y el vendedor. El + junto a un atributo lo añade a tu búsqueda.
+- **Copiar mensaje** te da el susurro para los tratos en persona. La compra inmediata se completa en la web oficial: **Comprar en la web** abre allí la misma búsqueda.
+- **Cambio de divisas**: elige lo que quieres y lo que tienes, y compara las ofertas con el precio de poe.ninja.
+- **Recientes** guarda tus últimas búsquedas, y puedes fijar las que más uses.
+
+La página la sirve la propia app, solo en este ordenador y en una dirección con código secreto. Después de usarla una vez, está lista siempre que la app esté abierta.
+
+<img src="docs/screenshots/market-es.png" alt="Un objeto copiado en el juego, buscado en la página de mercado" width="100%">
+<table>
+<tr>
+<td width="50%"><img src="docs/screenshots/market-search-es.png" alt="Lanzas ordenadas por DPS, con los filtros a la izquierda"></td>
+<td width="50%"><img src="docs/screenshots/market-exchange-es.png" alt="Cambio de divisas con el precio de poe.ninja"></td>
 </tr>
 </table>
 
@@ -171,7 +195,7 @@ GGG no ha revisado ni aprobado esta app. Está hecha para no tocar el juego ni c
 
 GGG puede cambiar sus normas o esa API en cualquier momento. Si tienes dudas, lee sus [normas para desarrolladores](https://www.pathofexile.com/developer/docs).
 
-**Privacidad.** No hay cuenta ni telemetría. La app solo se conecta a `pathofexile.com` (búsquedas de trade), a `poe.ninja` (precios de divisas) y a `github.com` (para buscar actualizaciones). Los ajustes y el historial se quedan en tu ordenador. Si enciendes la segunda pantalla, el móvil recibe los objetos y el historial directamente del PC por tu propia red, sin pasar por ningún servidor.
+**Privacidad.** No hay cuenta ni telemetría. La app solo se conecta a `pathofexile.com` (búsquedas de trade), a `poe.ninja` (precios de divisas) y a `github.com` (para buscar actualizaciones). Los ajustes y el historial se quedan en tu ordenador. Si enciendes la segunda pantalla, el móvil recibe los objetos y el historial directamente del PC por tu propia red, sin pasar por ningún servidor. La página de mercado funciona igual, dentro de tu propio ordenador.
 
 ## Preguntas frecuentes
 
@@ -191,6 +215,18 @@ GGG limita cuántas búsquedas puede hacer cada jugador por minuto. Los puntos j
 <summary><b>Un tier lleva «?»</b></summary>
 
 Con Ctrl+C normal el juego no dice qué afijo ha dado cada línea, y algunos valores encajan en más de un tier (por ejemplo, la rareza puede ser prefijo o sufijo). Pasa el ratón por el tier para ver las opciones, o copia con **Ctrl+Alt+C** para que el juego dé el tier exacto.
+</details>
+
+<details>
+<summary><b>La página de mercado dice que no hay conexión con la app</b></summary>
+
+La página necesita que la app esté abierta. Si la has cerrado, vuelve a abrirla y la página se conecta sola. Si el enlace ya no vale (por ejemplo, porque has cambiado el código de la segunda pantalla), abre otra vez el mercado con `Alt+Shift+Y`.
+</details>
+
+<details>
+<summary><b>Copio un objeto y la ventana no aparece</b></summary>
+
+Si la página de mercado está abierta en una pestaña, el objeto se busca ahí. Cierra esa pestaña para volver a la ventana. Con varias pestañas abiertas, solo una recibe los objetos, y las demás tienen un botón para relevarla.
 </details>
 
 <details>
@@ -216,6 +252,7 @@ npm run build       # instalador del sistema actual, en src-tauri/target/release
 npm test            # pruebas unitarias (sin red)
 npm run smoke       # prueba de extremo a extremo con la app y la API reales (gasta unas 5 búsquedas)
 npm run smoke:phone # lo mismo con la segunda pantalla (1 búsqueda). Con -- --manual la pruebas con un móvil de verdad
+npm run smoke:market # lo mismo con la página de mercado (4 búsquedas). Con -- --manual la pruebas en tu navegador
 npm run preview     # interfaz con datos de ejemplo en el navegador, sin Tauri ni red
 npm run try         # copia un objeto de ejemplo para probar la app abierta, sin el juego
 npm run assets      # regenera iconos, fondo del instalador, capturas y portada (macOS + Chrome)
@@ -241,11 +278,12 @@ Cada push a `main` pasa las pruebas y lanza el [workflow Build & Release](.githu
 
 | Ruta | Qué hace |
 |---|---|
-| `src-tauri/src/lib.rs` | Parte nativa (Rust): ventana superpuesta, portapapeles, atajo, bandeja y posición |
-| `src-tauri/src/remote.rs` | Segunda pantalla: servidor web mínimo para la red local, con el código secreto en la dirección |
+| `src-tauri/src/lib.rs` | Parte nativa (Rust): ventana superpuesta, portapapeles, atajos, bandeja y posición |
+| `src-tauri/src/remote.rs` | Servidor web mínimo para la segunda pantalla (red local) y la página de mercado (solo este ordenador), con el código secreto en la dirección |
 | `src-tauri/capabilities/` | Qué puede hacer la ventana: solo las webs de trade, poe.ninja y su carpeta de datos |
 | `src/renderer/` | Interfaz (`app.js`), lógica de la app (`backend.js` en el PC, `phone.js` en el móvil) y estilos |
-| `src/remote.js` | Qué puede pedir el móvil al PC y cómo se conecta |
+| `src/market/`, `src/market.js` | Página de mercado, y cómo se convierte su formulario en una consulta de trade |
+| `src/remote.js` | Qué pueden pedir a la app el móvil y la página de mercado, y cómo se conectan |
 | `src/parser.js` | Convierte el texto copiado en un objeto (cabecera, propiedades, afijos y rangos de tier) |
 | `src/stats.js` | Empareja cada línea con su ID de stat de trade y calcula totales y afijos libres |
 | `src/query.js`, `src/trade.js` | Consultas de búsqueda y cliente de la API de trade con su limitador |
@@ -265,6 +303,7 @@ Los avisos de fallos y los pull requests son bienvenidos. Si un objeto no se rec
 
 - La mediana se calcula sobre los 10 anuncios más baratos.
 - poe.ninja no tiene precio de todo (por ejemplo, de las gemas de linaje). En ese caso el precio queda en su divisa original.
+- El mercado no tiene sumas ponderadas: GGG solo las acepta a jugadores con la sesión iniciada, y la app nunca usa tu cuenta.
 - Los textos de cabecera en español (`Clase de objeto`, `Rareza`…) aún no se han probado con el juego real.
 
 ## Créditos

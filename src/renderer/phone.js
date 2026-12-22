@@ -42,7 +42,7 @@
     },
     // Esto solo se hace desde el PC (y sus botones no se ven en el móvil).
     clearHistory: nothing, exportHistory: nothing, checkUpdate: nothing, installUpdate: nothing,
-    openReleases: nothing, hide: nothing, pin: nothing, quit: nothing,
+    openReleases: nothing, openMarket: nothing, hide: nothing, pin: nothing, quit: nothing,
     remoteInfo: nothing, newRemoteCode: nothing,
     _info: () => ({ phone: true }),
   };

@@ -20,6 +20,7 @@ use tauri::{
     WebviewWindowBuilder, WindowEvent, Wry,
 };
 use tauri_plugin_clipboard_manager::ClipboardExt;
+use tauri_plugin_opener::OpenerExt;
 use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
 
 const MAIN: &str = "main";
@@ -321,7 +322,9 @@ fn start_clipboard_watcher(app: AppHandle) {
 
 fn item_copied(app: &AppHandle, text: String) {
     let p = prefs(app);
-    if !(p.phone_only && app.state::<Remote>().hub.phones() > 0) {
+    let hub = &app.state::<Remote>().hub;
+    // Con la web de mercado abierta, el objeto se busca allí.
+    if hub.webs() == 0 && !(p.phone_only && hub.phones() > 0) {
         show_overlay(app, p.focus_on_show);
     }
     let _ = app.emit_to(MAIN, "item-copied", text);
@@ -329,20 +332,22 @@ fn item_copied(app: &AppHandle, text: String) {
 
 // ---------- Bandeja ----------
 
-fn tray_menu(app: &AppHandle, show: &str, quit: &str) -> tauri::Result<Menu<Wry>> {
+fn tray_menu(app: &AppHandle, show: &str, market: &str, quit: &str) -> tauri::Result<Menu<Wry>> {
     let show = MenuItem::with_id(app, "show", show, true, None::<&str>)?;
+    let market = MenuItem::with_id(app, "market", market, true, None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", quit, true, None::<&str>)?;
-    Menu::with_items(app, &[&show, &PredefinedMenuItem::separator(app)?, &quit])
+    Menu::with_items(app, &[&show, &market, &PredefinedMenuItem::separator(app)?, &quit])
 }
 
 fn create_tray(app: &AppHandle) -> tauri::Result<()> {
-    let menu = tray_menu(app, "Show (Alt+Shift+P)", "Quit")?;
+    let menu = tray_menu(app, "Show (Alt+Shift+P)", "Market (Alt+Shift+Y)", "Quit")?;
     let mut builder = TrayIconBuilder::with_id(TRAY)
         .tooltip("POE2 Price Overlay")
         .menu(&menu)
         .show_menu_on_left_click(true)
         .on_menu_event(|app, event| match event.id.as_ref() {
             "show" => show_overlay(app, true),
+            "market" => ask_market(app),
             "quit" => app.exit(0),
             _ => {}
         });
@@ -401,9 +406,9 @@ fn set_prefs(app: AppHandle, shared: State<Shared>, prefs: Prefs) {
 }
 
 #[tauri::command]
-fn set_tray_labels(app: AppHandle, show: String, quit: String, tooltip: String) -> Result<(), String> {
+fn set_tray_labels(app: AppHandle, show: String, market: String, quit: String, tooltip: String) -> Result<(), String> {
     let tray = app.tray_by_id(TRAY).ok_or("sin bandeja")?;
-    let menu = tray_menu(&app, &show, &quit).map_err(|e| e.to_string())?;
+    let menu = tray_menu(&app, &show, &market, &quit).map_err(|e| e.to_string())?;
     tray.set_menu(Some(menu)).map_err(|e| e.to_string())?;
     tray.set_tooltip(Some(tooltip)).map_err(|e| e.to_string())
 }
@@ -436,23 +441,26 @@ struct RemoteInfo {
     port: u16,
     addresses: Vec<Ipv4Addr>,
     phones: usize,
+    /// Pestañas abiertas con la web de mercado.
+    webs: usize,
 }
 
 #[tauri::command(async)]
 fn remote_info(remote: State<Remote>) -> RemoteInfo {
-    let port = remote.server.lock().unwrap().as_ref().map_or(0, |s| s.port);
-    let addresses = if port == 0 { Vec::new() } else { remote::addresses() };
-    RemoteInfo { port, addresses, phones: remote.hub.phones() }
+    let (port, lan) = remote.server.lock().unwrap().as_ref().map_or((0, false), |s| (s.port, s.lan));
+    let addresses = if lan { remote::addresses() } else { Vec::new() };
+    RemoteInfo { port, addresses, phones: remote.hub.phones(), webs: remote.hub.webs() }
 }
 
-/// La enciende. Con otro código (se ha cambiado), se reinicia y los enlaces anteriores dejan de valer.
+/// Enciende el servidor: en la red local (`lan`, segunda pantalla) o solo en este equipo (web de mercado).
+/// Si cambia algo se reinicia; con otro código, los enlaces anteriores dejan de valer.
 #[tauri::command(async)]
-fn remote_start(remote: State<Remote>, code: String, port: u16) -> Result<RemoteInfo, String> {
+fn remote_start(remote: State<Remote>, code: String, port: u16, lan: bool) -> Result<RemoteInfo, String> {
     {
         let mut server = remote.server.lock().unwrap();
-        if !server.as_ref().is_some_and(|s| s.code == code) {
+        if !server.as_ref().is_some_and(|s| s.code == code && s.lan == lan) {
             *server = None; // libera el puerto antes de volver a escuchar
-            *server = Some(remote::Server::start(remote.hub.clone(), &code, port).map_err(|e| e.to_string())?);
+            *server = Some(remote::Server::start(remote.hub.clone(), &code, port, lan).map_err(|e| e.to_string())?);
         }
     }
     Ok(remote_info(remote))
@@ -471,6 +479,24 @@ fn remote_push(remote: State<Remote>, kind: String, data: serde_json::Value) {
 #[tauri::command]
 fn remote_reply(remote: State<Remote>, id: u64, ok: bool, data: serde_json::Value) {
     remote.hub.reply(id, ok, data);
+}
+
+/// Abre la web de mercado en el navegador (en las pruebas solo devuelve la dirección).
+#[tauri::command(async)]
+fn market_open(app: AppHandle, remote: State<Remote>, shared: State<Shared>) -> Result<String, String> {
+    let url = match remote.server.lock().unwrap().as_ref() {
+        Some(s) => format!("http://127.0.0.1:{}/{}/market/index.html#app", s.port, s.code),
+        None => return Err("servidor apagado".into()),
+    };
+    if !shared.smoke {
+        app.opener().open_url(&url, None::<&str>).map_err(|e| e.to_string())?;
+    }
+    Ok(url)
+}
+
+/// Atajo o bandeja: JavaScript enciende el servidor si hace falta y llama a `market_open`.
+fn ask_market(app: &AppHandle) {
+    let _ = app.emit_to(MAIN, "open-market", ());
 }
 
 #[tauri::command]
@@ -497,6 +523,15 @@ fn smoke_copy(app: AppHandle, shared: State<Shared>, text: String) {
     }
 }
 
+/// En las pruebas, como si se hubiera pulsado Alt+Shift+Y. Dice si el atajo está registrado.
+#[tauri::command]
+fn smoke_market(app: AppHandle, shared: State<Shared>) -> bool {
+    if shared.smoke {
+        ask_market(&app);
+    }
+    app.global_shortcut().is_registered(market_shortcut())
+}
+
 /// Fin de la prueba de extremo a extremo: imprime el informe y sale con su resultado.
 #[tauri::command]
 fn smoke_done(app: AppHandle, shared: State<Shared>, report: String, ok: bool) {
@@ -516,14 +551,28 @@ fn smoke_log(shared: State<Shared>, msg: String) {
     }
 }
 
+// ---------- Atajos ----------
+
+/// Muestra u oculta la ventana.
+fn toggle_shortcut() -> Shortcut {
+    Shortcut::new(Some(Modifiers::ALT | Modifiers::SHIFT), Code::KeyP)
+}
+
+/// Abre la web de mercado. La Y es la única letra que PoE2 no usa por defecto, y Alt+Shift+Y
+/// tampoco es un atajo de los navegadores.
+fn market_shortcut() -> Shortcut {
+    Shortcut::new(Some(Modifiers::ALT | Modifiers::SHIFT), Code::KeyY)
+}
+
 // ---------- Arranque ----------
 
 pub fn run() {
     let smoke_var = std::env::var("POE2_OVERLAY_SMOKE").unwrap_or_default();
     let smoke = !smoke_var.is_empty();
     // "1": prueba completa; "update": comprueba e instala una actualización (scripts/test-update.sh);
-    // "phone" y "phone-manual": segunda pantalla (scripts/smoke-phone.js).
-    let smoke_script = matches!(smoke_var.as_str(), "1" | "update" | "phone" | "phone-manual");
+    // "phone" y "phone-manual": segunda pantalla (scripts/smoke-phone.js); "market" y
+    // "market-manual": web de mercado (scripts/smoke-market.js).
+    let smoke_script = matches!(smoke_var.as_str(), "1" | "update" | "phone" | "phone-manual" | "market" | "market-manual");
     let mut builder = tauri::Builder::default();
     if !smoke {
         // Una sola instancia: abrirla otra vez solo muestra la ventana.
@@ -541,9 +590,13 @@ pub fn run() {
         .plugin(tauri_plugin_process::init())
         .plugin(
             tauri_plugin_global_shortcut::Builder::new()
-                .with_handler(|app, _shortcut, event| {
+                .with_handler(|app, shortcut, event| {
                     if event.state() == ShortcutState::Pressed {
-                        toggle_overlay(app);
+                        if *shortcut == market_shortcut() {
+                            ask_market(app);
+                        } else {
+                            toggle_overlay(app);
+                        }
                     }
                 })
                 .build(),
@@ -560,8 +613,10 @@ pub fn run() {
             remote_push,
             remote_reply,
             remote_qr,
+            market_open,
             smoke_done,
             smoke_copy,
+            smoke_market,
             smoke_log
         ])
         .setup(move |app| {
@@ -573,9 +628,10 @@ pub fn run() {
             app.manage(Remote { hub: remote_hub(&handle), server: Mutex::new(None) });
             create_window(&handle)?;
             create_tray(&handle)?;
-            let toggle = Shortcut::new(Some(Modifiers::ALT | Modifiers::SHIFT), Code::KeyP);
-            if let Err(err) = handle.global_shortcut().register(toggle) {
-                eprintln!("No se pudo registrar Alt+Shift+P: {err}");
+            for (name, shortcut) in [("Alt+Shift+P", toggle_shortcut()), ("Alt+Shift+Y", market_shortcut())] {
+                if let Err(err) = handle.global_shortcut().register(shortcut) {
+                    eprintln!("No se pudo registrar {name}: {err}");
+                }
             }
             if smoke_script {
                 // Visible (sin quitar el foco): macOS frena los temporizadores de las ventanas ocultas.

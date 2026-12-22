@@ -1,4 +1,5 @@
-//! Segunda pantalla: servidor HTTP mínimo para ver los objetos en el móvil por la red local.
+//! Segunda pantalla y web de mercado: servidor HTTP mínimo. Con la segunda pantalla escucha en la
+//! red local; solo con la web de mercado, únicamente en este equipo (127.0.0.1).
 //!
 //! Sirve la misma interfaz que la ventana (los archivos de `src/`) en
 //! `http://<ip del PC>:<puerto>/<código>/`. El código secreto va en la dirección: sin él no se
@@ -30,6 +31,8 @@ const PORT_TRIES: u16 = 10;
 const POLL_WAIT: Duration = Duration::from_secs(20);
 /// Sin noticias de un móvil durante este tiempo, se da por desconectado (más que POLL_WAIT).
 const PHONE_TTL: Duration = Duration::from_secs(25);
+/// Cada cuánto se mira si quien espera ha cortado la conexión (pestaña o navegador cerrados de golpe).
+const GONE_CHECK: Duration = Duration::from_secs(1);
 /// Safari corta una petición a los 60 s.
 const CALL_TIMEOUT: Duration = Duration::from_secs(55);
 const READ_TIMEOUT: Duration = Duration::from_secs(10);
@@ -45,6 +48,12 @@ type Assets = dyn Fn(&str) -> Option<(Vec<u8>, String)> + Send + Sync;
 /// Pasa una petición del móvil a la ventana: (número, método, argumentos).
 type Caller = dyn Fn(u64, String, Value) + Send + Sync;
 
+/// Un móvil, o una pestaña con la web de mercado.
+struct Client {
+    seen: Instant,
+    web: bool,
+}
+
 struct State {
     running: bool,
     /// Cambia al parar o arrancar: las esperas del servidor anterior terminan.
@@ -52,7 +61,7 @@ struct State {
     seq: u64,
     events: VecDeque<(u64, Value)>,
     last_item: Option<(u64, Value)>,
-    phones: HashMap<String, Instant>,
+    phones: HashMap<String, Client>,
     calls: HashMap<u64, SyncSender<(bool, Value)>>,
     next_call: u64,
 }
@@ -120,23 +129,33 @@ impl Hub {
         }
     }
 
-    /// Móviles conectados ahora mismo.
-    pub fn phones(&self) -> usize {
+    fn connected(&self, web: bool) -> usize {
         let mut st = self.lock();
         if !st.running {
             return 0;
         }
-        st.phones.retain(|_, seen| seen.elapsed() < PHONE_TTL);
-        st.phones.len()
+        st.phones.retain(|_, c| c.seen.elapsed() < PHONE_TTL);
+        st.phones.values().filter(|c| c.web == web).count()
     }
 
-    fn poll(&self, since: u64, phone: &str) -> Value {
-        let end = Instant::now() + POLL_WAIT;
+    /// Móviles conectados ahora mismo.
+    pub fn phones(&self) -> usize {
+        self.connected(false)
+    }
+
+    /// Pestañas abiertas con la web de mercado.
+    pub fn webs(&self) -> usize {
+        self.connected(true)
+    }
+
+    fn poll(&self, since: u64, phone: &str, web: bool, gone: impl Fn() -> bool) -> Value {
+        let arrived = Instant::now();
+        let end = arrived + POLL_WAIT;
         let mut st = self.lock();
         let epoch = st.epoch;
-        st.phones.retain(|_, seen| seen.elapsed() < PHONE_TTL);
+        st.phones.retain(|_, c| c.seen.elapsed() < PHONE_TTL);
         if st.phones.contains_key(phone) || st.phones.len() < MAX_PHONES {
-            st.phones.insert(phone.to_string(), Instant::now());
+            st.phones.insert(phone.to_string(), Client { seen: arrived, web });
         }
         loop {
             let events = st.after(since);
@@ -144,12 +163,19 @@ impl Hub {
             // Un móvil recién llegado (since = 0) se contesta al momento, haya objeto o no.
             if !events.is_empty() || since == 0 || left.is_zero() || !st.running || st.epoch != epoch {
                 // Si entretanto se ha despedido (`bye`), no se le vuelve a apuntar.
-                if let Some(seen) = st.phones.get_mut(phone) {
-                    *seen = Instant::now();
+                if let Some(client) = st.phones.get_mut(phone) {
+                    client.seen = Instant::now();
                 }
                 return json!({ "seq": st.seq, "events": events });
             }
-            st = self.changed.wait_timeout(st, left).unwrap_or_else(|e| e.into_inner()).0;
+            if gone() {
+                // Salvo que haya vuelto a conectarse mientras tanto.
+                if st.phones.get(phone).is_some_and(|c| c.seen == arrived) {
+                    st.phones.remove(phone);
+                }
+                return Value::Null;
+            }
+            st = self.changed.wait_timeout(st, left.min(GONE_CHECK)).unwrap_or_else(|e| e.into_inner()).0;
         }
     }
 
@@ -205,10 +231,25 @@ impl State {
 
 // ---------- Servidor ----------
 
+/// ¿Ha cerrado la conexión el otro lado?
+fn hung_up(stream: &TcpStream) -> bool {
+    if stream.set_nonblocking(true).is_err() {
+        return false;
+    }
+    let peeked = stream.peek(&mut [0]);
+    let _ = stream.set_nonblocking(false);
+    match peeked {
+        Ok(n) => n == 0,
+        Err(e) => e.kind() != io::ErrorKind::WouldBlock,
+    }
+}
+
 pub struct Server {
     hub: Arc<Hub>,
     pub code: String,
     pub port: u16,
+    /// ¿Escucha en la red local, o solo en este equipo?
+    pub lan: bool,
     thread: Option<JoinHandle<()>>,
 }
 
@@ -216,40 +257,62 @@ pub fn valid_code(code: &str) -> bool {
     (12..=64).contains(&code.len()) && code.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit())
 }
 
+/// Abre el puerto en todas las redes (`lan`) o solo en este equipo.
+fn listen(port: u16, lan: bool) -> io::Result<TcpListener> {
+    let address = if lan { Ipv4Addr::UNSPECIFIED } else { Ipv4Addr::LOCALHOST };
+    let open = |port: u16| {
+        // macOS deja abrir 0.0.0.0 aunque otro programa ya escuche en 127.0.0.1 con el mismo puerto
+        // (y al revés), y las conexiones de este equipo irían al otro. Si alguien contesta, está ocupado.
+        if port != 0 && knock(port).is_ok() {
+            return Err(io::Error::from(io::ErrorKind::AddrInUse));
+        }
+        TcpListener::bind((address, port))
+    };
+    let mut listener = open(port);
+    for next in (1..PORT_TRIES).filter_map(|i| port.checked_add(i)) {
+        if listener.is_ok() || port == 0 {
+            break;
+        }
+        listener = open(next);
+    }
+    listener
+}
+
+/// Conexión a un puerto de este equipo.
+fn knock(port: u16) -> io::Result<TcpStream> {
+    TcpStream::connect_timeout(&SocketAddr::from((Ipv4Addr::LOCALHOST, port)), Duration::from_millis(300))
+}
+
 impl Server {
     /// Escucha en `port` o, si está ocupado, en uno de los siguientes.
-    pub fn start(hub: Arc<Hub>, code: &str, port: u16) -> io::Result<Self> {
+    pub fn start(hub: Arc<Hub>, code: &str, port: u16, lan: bool) -> io::Result<Self> {
         if !valid_code(code) {
             return Err(io::Error::new(io::ErrorKind::InvalidInput, "código no válido"));
         }
-        let mut listener = TcpListener::bind((Ipv4Addr::UNSPECIFIED, port));
-        for next in (1..PORT_TRIES).filter_map(|i| port.checked_add(i)) {
-            if listener.is_ok() || port == 0 {
-                break;
-            }
-            listener = TcpListener::bind((Ipv4Addr::UNSPECIFIED, next));
-        }
-        let listener = listener?;
+        let listener = listen(port, lan)?;
         let port = listener.local_addr()?.port();
         let epoch = hub.start();
         let (accept_hub, accept_code) = (hub.clone(), code.to_string());
         let thread = std::thread::Builder::new()
             .name("segunda-pantalla".into())
             .spawn(move || accept(listener, accept_hub, epoch, accept_code))?;
-        Ok(Self { hub, code: code.to_string(), port, thread: Some(thread) })
+        Ok(Self { hub, code: code.to_string(), port, lan, thread: Some(thread) })
     }
 }
 
 impl Drop for Server {
     fn drop(&mut self) {
         self.hub.stop();
-        // Despierta al hilo que espera conexiones para que vea que hay que terminar, y lo espera:
-        // así el puerto ya está libre si se vuelve a encender enseguida.
-        let me = SocketAddr::from((Ipv4Addr::LOCALHOST, self.port));
-        if TcpStream::connect_timeout(&me, Duration::from_millis(300)).is_ok() {
-            if let Some(thread) = self.thread.take() {
-                let _ = thread.join();
-            }
+        // Despierta al hilo que espera conexiones para que vea que hay que terminar, y lo espera: así
+        // el puerto ya está libre si se vuelve a encender enseguida. Como mucho 1 s, por si la
+        // conexión le llega a otro programa.
+        let _ = knock(self.port);
+        let end = Instant::now() + Duration::from_secs(1);
+        while self.thread.as_ref().is_some_and(|t| !t.is_finished()) && Instant::now() < end {
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        if let Some(thread) = self.thread.take().filter(|t| t.is_finished()) {
+            let _ = thread.join();
         }
     }
 }
@@ -416,7 +479,8 @@ fn serve(stream: TcpStream, hub: &Hub, code: &str) -> io::Result<()> {
         ("GET", "api/poll") => {
             let since = param(&request.query, "since").and_then(|s| s.parse().ok()).unwrap_or(0);
             let Some(phone) = phone_id(&request.query) else { return not_found() };
-            respond_json(&stream, "200 OK", &hub.poll(since, phone))
+            let web = param(&request.query, "k") == Some("web");
+            respond_json(&stream, "200 OK", &hub.poll(since, phone, web, || hung_up(&stream)))
         }
         ("POST", "api/bye") => {
             if let Some(phone) = phone_id(&request.query) {
@@ -568,7 +632,7 @@ mod tests {
     #[test]
     fn sin_el_codigo_no_se_sirve_nada() {
         let hub = hub();
-        let s = Server::start(hub.clone(), CODE, 0).unwrap();
+        let s = Server::start(hub.clone(), CODE, 0, true).unwrap();
         hub.push("item", json!({ "id": "secreto" }));
         for path in ["/", "/renderer/index.html", "/api/poll?since=0&c=a", "/abcdefgh2346/api/poll?since=0&c=a", "/abcdefgh234/"] {
             let r = get(s.port, path);
@@ -582,7 +646,7 @@ mod tests {
 
     #[test]
     fn rutas_y_peticiones_malas() {
-        let s = Server::start(hub(), CODE, 0).unwrap();
+        let s = Server::start(hub(), CODE, 0, true).unwrap();
         for path in ["../lib.rs", "renderer/../../x", "%2e%2e/x", "renderer//index.html", ".git/config", "a\\b", "api/otra"] {
             assert!(get(s.port, &format!("/{CODE}/{path}")).starts_with("HTTP/1.1 404"), "{path}");
         }
@@ -603,7 +667,7 @@ mod tests {
         hub.push("item", json!({ "id": "a" }));
         hub.push("item", json!({ "id": "b" }));
         hub.push("loading", json!({ "message": "…" }));
-        let s = Server::start(hub.clone(), CODE, 0).unwrap();
+        let s = Server::start(hub.clone(), CODE, 0, true).unwrap();
         assert_eq!(hub.phones(), 0);
         let first = body(&get(s.port, &format!("/{CODE}/api/poll?since=0&c=movil1")));
         let kinds: Vec<_> = first["events"].as_array().unwrap().iter().map(|e| e["kind"].as_str().unwrap()).collect();
@@ -628,9 +692,61 @@ mod tests {
     }
 
     #[test]
+    fn la_web_de_mercado_se_cuenta_aparte_y_puede_ser_solo_local() {
+        let hub = hub();
+        // Puerto fuera del rango que el sistema reparte a las demás pruebas.
+        let s = Server::start(hub.clone(), CODE, 42731, false).unwrap();
+        get(s.port, &format!("/{CODE}/api/poll?since=0&c=web1&k=web"));
+        assert_eq!((hub.phones(), hub.webs()), (0, 1));
+        get(s.port, &format!("/{CODE}/api/poll?since=0&c=movil1"));
+        assert_eq!((hub.phones(), hub.webs()), (1, 1));
+        post(s.port, &format!("/{CODE}/api/bye?c=web1"), "");
+        assert_eq!((hub.phones(), hub.webs()), (1, 0));
+        // Sin segunda pantalla no se escucha en las direcciones de la red.
+        assert!(listen(42751, false).unwrap().local_addr().unwrap().ip().is_loopback());
+        assert!(listen(42751, true).unwrap().local_addr().unwrap().ip().is_unspecified());
+    }
+
+    #[test]
+    fn si_se_corta_la_conexion_se_nota_enseguida() {
+        let hub = hub();
+        let s = Server::start(hub.clone(), CODE, 0, true).unwrap();
+        let since = body(&get(s.port, &format!("/{CODE}/api/poll?since=0&c=web1&k=web")))["seq"].clone();
+        let wait = || {
+            let mut c = TcpStream::connect(("127.0.0.1", s.port)).unwrap();
+            write!(c, "GET /{CODE}/api/poll?since={since}&c=web1&k=web HTTP/1.1\r\nHost: x\r\n\r\n").unwrap();
+            std::thread::sleep(Duration::from_millis(150));
+            c
+        };
+        // Corta y vuelve a conectarse (recargar): sigue contando.
+        drop(wait());
+        let open = wait();
+        std::thread::sleep(GONE_CHECK * 2);
+        assert_eq!(hub.webs(), 1);
+        drop(open);
+        std::thread::sleep(GONE_CHECK * 2);
+        assert_eq!(hub.webs(), 0);
+    }
+
+    #[test]
+    fn otro_programa_en_el_mismo_puerto() {
+        let other = listen(42771, false).unwrap();
+        let port = other.local_addr().unwrap().port();
+        // En la red local se elige el siguiente puerto, aunque macOS dejaría abrir el mismo.
+        let s = Server::start(hub(), CODE, port, true).unwrap();
+        assert_ne!(s.port, port);
+        // Y apagar no se queda esperando si el aviso le llega a otro.
+        let mut s = s;
+        s.port = port;
+        let start = Instant::now();
+        drop(s);
+        assert!(start.elapsed() < Duration::from_secs(3));
+    }
+
+    #[test]
     fn sin_objeto_todavia_contesta_al_momento_y_con_numero() {
         let hub = hub();
-        let s = Server::start(hub, CODE, 0).unwrap();
+        let s = Server::start(hub, CODE, 0, true).unwrap();
         let r = body(&get(s.port, &format!("/{CODE}/api/poll?since=0&c=x")));
         assert_eq!(r["events"], json!([]));
         assert!(r["seq"].as_u64().unwrap() > 0); // con 0 el móvil preguntaría sin parar
@@ -638,7 +754,7 @@ mod tests {
 
     #[test]
     fn las_llamadas_llegan_a_la_ventana_y_vuelven() {
-        let s = Server::start(hub(), CODE, 0).unwrap();
+        let s = Server::start(hub(), CODE, 0, true).unwrap();
         let url = format!("/{CODE}/api/call");
         let r = body(&post(s.port, &url, r#"{"method":"search","args":[{"min":"ñ"}]}"#));
         assert_eq!(r, json!({ "ok": true, "data": { "method": "search", "args": [{ "min": "ñ" }] } }));
@@ -650,7 +766,7 @@ mod tests {
     #[test]
     fn al_apagarla_se_cortan_las_esperas_y_se_libera_el_puerto() {
         let hub = hub();
-        let s = Server::start(hub.clone(), CODE, 0).unwrap();
+        let s = Server::start(hub.clone(), CODE, 0, true).unwrap();
         let port = s.port;
         let seq = body(&get(port, &format!("/{CODE}/api/poll?since=0&c=x")))["seq"].clone();
         let waiting = std::thread::spawn(move || {
@@ -663,7 +779,7 @@ mod tests {
         assert!(waiting.join().unwrap() < Duration::from_secs(3));
         assert_eq!(hub.phones(), 0);
         // Con otro código en el mismo puerto, el enlace antiguo deja de valer.
-        let again = Server::start(hub, "zzzzzzzz9999", port).unwrap();
+        let again = Server::start(hub, "zzzzzzzz9999", port, true).unwrap();
         assert_eq!(again.port, port);
         assert!(get(port, &format!("/{CODE}/")).starts_with("HTTP/1.1 404"));
         assert!(get(port, "/zzzzzzzz9999/").starts_with("HTTP/1.1 302"));
@@ -676,7 +792,7 @@ mod tests {
         if port > u16::MAX - PORT_TRIES {
             return;
         }
-        let s = Server::start(hub(), CODE, port).unwrap();
+        let s = Server::start(hub(), CODE, port, true).unwrap();
         assert_ne!(s.port, port);
     }
 

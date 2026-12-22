@@ -6,6 +6,7 @@ const path = require('node:path');
 const { STRINGS, t, normalizeLang } = require('../src/i18n');
 const { renderStat } = require('../src/stats');
 const { parseItem } = require('../src/parser');
+const { GROUP_TYPES } = require('../src/market');
 
 test('inglés y español tienen las mismas claves', () => {
   assert.deepEqual(Object.keys(STRINGS.es).sort(), Object.keys(STRINGS.en).sort());
@@ -13,7 +14,7 @@ test('inglés y español tienen las mismas claves', () => {
 
 test('todas las claves usadas en la interfaz existen', () => {
   const dir = path.join(__dirname, '../src');
-  const code = ['renderer/index.html', 'renderer/app.js', 'renderer/backend.js', 'renderer/phone.js']
+  const code = ['renderer/index.html', 'renderer/app.js', 'renderer/backend.js', 'renderer/phone.js', 'renderer/ui.js', 'market/index.html', 'market/app.js', 'market/link.js']
     .map((f) => fs.readFileSync(path.join(dir, f), 'utf8')).join('\n');
   const used = new Set([
     ...[...code.matchAll(/data-i18n(?:-title|-placeholder)?="([^"]+)"/g)].map((m) => m[1]),
@@ -22,6 +23,15 @@ test('todas las claves usadas en la interfaz existen', () => {
   for (const g of ['implicit', 'prefix', 'suffix', 'explicit', 'desecrated', 'fractured', 'crafted', 'enchant', 'rune', 'pseudo']) {
     used.add(`group.${g}`); used.add(`badge.${g}`);
   }
+  // Claves que la web de mercado forma sobre la marcha.
+  const market = fs.readFileSync(path.join(dir, 'market/app.js'), 'utf8');
+  const list = (name) => market.match(new RegExp(`const ${name} = \\[([^\\]]+)\\]`))[1].match(/[\w:]+/g);
+  for (const s of list('STATUSES')) used.add(`market.status.${s}`);
+  for (const s of list('SORTS')) used.add(`market.sort.${s}`);
+  for (const s of GROUP_TYPES) used.add(`market.type.${s}`);
+  for (const s of ['mirrored', 'sanctified', 'fractured', 'desecrated']) used.add(`market.flag.${s}`);
+  for (const s of ['online', 'afk', 'offlineSeller', 'want', 'have']) used.add(`market.${s}`);
+  used.add('badge.sanctum').add('badge.skill');
   assert.ok(used.size > 40, `solo ${used.size} claves encontradas`);
   for (const key of used) assert.ok(key in STRINGS.en, `falta la clave ${key}`);
 });

@@ -1,9 +1,8 @@
 'use strict';
-/* global overlay, I18N, ICONS, POE */
+/* global overlay, I18N, ICONS, POE, UI */
 
 const $ = (id) => document.getElementById(id);
 const GROUPS = ['implicit', 'prefix', 'suffix', 'explicit', 'desecrated', 'fractured', 'crafted', 'enchant', 'rune', 'pseudo'];
-const BUDGET_DOTS = 5; // la regla corta de GGG permite 5 búsquedas cada 10 s
 const REDUCED_MOTION = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // Segunda pantalla: esta misma interfaz abierta en el navegador del móvil (phone.js).
@@ -11,6 +10,7 @@ const PHONE = Boolean(overlay._info && overlay._info().phone);
 
 let lang = PHONE ? I18N.normalizeLang(navigator.language) : 'en';
 let hotkey = '';
+let marketHotkey = '';
 let currencyNames = {};
 let baseCurrency = 'exalted';
 let current = null;     // último objeto recibido (equipo o apilable)
@@ -32,22 +32,7 @@ const shownValues = new Map(); // último valor de cada precio grande, para anim
 
 const tr = (key, params) => I18N.t(lang, key, params);
 const icon = (name, size, cls) => ICONS.icon(name, size, cls);
-
-function el(tag, attrs = {}, ...children) {
-  const node = document.createElement(tag);
-  for (const [k, v] of Object.entries(attrs)) {
-    if (k === 'class') node.className = v;
-    else if (k.startsWith('on')) node.addEventListener(k.slice(2), v);
-    else if (v === true) node.setAttribute(k, '');
-    else if (v !== false && v != null) node.setAttribute(k, v);
-  }
-  for (const c of children.flat()) if (c != null) node.append(c.nodeType ? c : document.createTextNode(String(c)));
-  return node;
-}
-
-function errorText(err) {
-  return String(err.message || err).replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
-}
+const { el, errorText, highlight, replay, coin, tierClass, listingTierChip, avatar } = UI;
 
 function groupOf(row) {
   if (row.pseudo) return 'pseudo';
@@ -56,24 +41,10 @@ function groupOf(row) {
 }
 
 // ---------- Números y precios ----------
-function fmtNum(value) {
-  if (value == null || !Number.isFinite(Number(value))) return '—';
-  const v = Number(value);
-  const digits = Math.abs(v) >= 100 ? 0 : Math.abs(v) >= 10 ? 1 : Math.abs(v) >= 1 ? 2 : 4;
-  return new Intl.NumberFormat(lang, { maximumFractionDigits: digits }).format(v);
-}
 const currencyName = (id) => currencyNames[id] || id;
+const { fmtNum, moneyNode, timeAgo } = UI.format({ lang: () => lang, currencyName, tr });
+const showBudget = (n) => UI.renderBudget($('budget'), n, tr('budget.short', { n }));
 const money = (value, currency) => (value == null ? '—' : `${fmtNum(value)} ${currencyName(currency)}`);
-
-// Moneda de color para las divisas base (dibujada con CSS, sin imágenes del juego).
-const COINS = ['exalted', 'divine', 'chaos'];
-const coin = (currency) => (COINS.includes(currency) ? el('i', { class: `coin ${currency}` }) : null);
-
-// Precio en línea: moneda, cantidad en negrita y divisa.
-function moneyNode(value, currency) {
-  if (value == null) return el('span', { class: 'money' }, '—');
-  return el('span', { class: 'money' }, coin(currency), el('b', {}, fmtNum(value)), ' ', el('span', { class: 'cur' }, currencyName(currency)));
-}
 
 // Precio grande con animación al cambiar (key identifica el hueco: mínimo, mediana...).
 function bigMoney(key, value, currency) {
@@ -97,35 +68,17 @@ function countUp(node, key, to) {
   requestAnimationFrame(step);
 }
 
-// Resalta los números dentro del texto de un afijo.
-function highlight(text) {
-  return String(text).split(/([+-]?\d+(?:[.,]\d+)?%?)/).map((part, i) => (i % 2 ? el('b', { class: 'v' }, part) : part));
-}
-
-// Vuelve a lanzar una animación CSS sobre un elemento.
-function replay(node, cls) {
-  node.classList.remove(cls);
-  void node.offsetWidth;
-  node.classList.add(cls);
-}
-
-function timeAgo(iso) {
-  const mins = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
-  if (mins < 1) return tr('time.now');
-  if (mins < 60) return tr('time.min', { n: mins });
-  const hours = Math.round(mins / 60);
-  if (hours < 48) return tr('time.h', { n: hours });
-  return tr('time.d', { n: Math.round(hours / 24) });
-}
-
 // ---------- Idioma ----------
 function applyStaticTexts() {
   document.documentElement.lang = lang;
   document.querySelectorAll('[data-i18n]').forEach((n) => { n.textContent = tr(n.dataset.i18n); });
   document.querySelectorAll('[data-i18n-title]').forEach((n) => { n.title = tr(n.dataset.i18nTitle); });
   document.querySelectorAll('[data-i18n-placeholder]').forEach((n) => { n.placeholder = tr(n.dataset.i18nPlaceholder); });
-  $('hotkeyHint').textContent = tr('settings.hotkey', { hotkey });
-  $('emptyHotkey').replaceChildren(...(hotkey ? hotkey.split('+') : []).flatMap((k, i) => (i ? [' + ', el('kbd', {}, k)] : [el('kbd', {}, k)])));
+  $('hotkeyHint').textContent = tr('settings.hotkey', { hotkey, market: marketHotkey });
+  $('marketBtn').title = `${tr('market.open')}${marketHotkey ? ` (${marketHotkey})` : ''}`;
+  const keys = (shortcut) => (shortcut ? shortcut.split('+') : []).flatMap((k, i) => (i ? [' + ', el('kbd', {}, k)] : [el('kbd', {}, k)]));
+  $('emptyHotkey').replaceChildren(...keys(hotkey));
+  $('emptyMarketHotkey').replaceChildren(...keys(marketHotkey));
 }
 
 // ---------- Avisos flotantes ----------
@@ -258,7 +211,8 @@ function loadItem(data) {
   $('filters').open = false;
   setStatus(null);
   renderAll();
-  if (data.autoSearch) search();
+  // Con la web de mercado abierta, la búsqueda se hace allí (en el móvil, siempre).
+  if (data.autoSearch && (PHONE || !data.marketOpen)) search();
 }
 
 function chip(text, cls = '') {
@@ -304,11 +258,6 @@ function renderMinMode() {
   });
 }
 
-function tierClass(tier) {
-  if (!tier) return '';
-  return tier <= 1 ? 't1' : tier === 2 ? 't2' : tier === 3 ? 't3' : 'tn';
-}
-
 // Explicación del tier: del juego (Ctrl+Alt+C), calculado, con varias lecturas o sumado.
 function tierTitle(row) {
   const reading = (o) => `T${o.tier}${o.hybrid ? ` ${tr('tier.hybridShort')}` : ''} (${o.tierRange})`;
@@ -328,13 +277,6 @@ function tierChip(row) {
     class: `tier ${tierClass(row.tier)} ${row.tierAmbiguous ? 'maybe' : ''}`,
     title: tierTitle(row),
   }, `T${row.tier}${mark}`);
-}
-
-// Tier de un afijo de un anuncio ("P2", "S1", o "P7+S2" si la línea suma dos).
-function listingTierChip(tier) {
-  const parts = String(tier).split('+');
-  const n = Number(parts[0].replace(/\D/g, ''));
-  return el('span', { class: `tier ${parts.length > 1 ? 'tn' : tierClass(n)}` }, tier);
 }
 
 function renderMods() {
@@ -535,17 +477,6 @@ function restore(snap) {
   renderMods();
 }
 
-// Búsquedas disponibles: puntos + número.
-function showBudget(n) {
-  const box = $('budget');
-  if (n == null) { box.replaceChildren(); box.classList.add('hidden'); return; }
-  const dots = el('span', { class: 'dots' });
-  for (let i = 0; i < BUDGET_DOTS; i++) dots.append(el('i', { class: i < n ? 'on' : '' }));
-  box.replaceChildren(dots, el('span', {}, tr('budget.short', { n })));
-  box.classList.remove('hidden');
-  box.classList.toggle('low', n <= 1);
-}
-
 async function search() {
   if (!state || searching) return;
   const mine = state; // si se copia otro objeto a mitad, este resultado se descarta
@@ -634,13 +565,6 @@ const approxNode = (value, currency) => (value != null && currency !== baseCurre
   ? el('span', { class: 'approx' }, tr('listing.approx', { value: fmtNum(value), currency: currencyName(baseCurrency) }))
   : null);
 
-function avatar(name) {
-  const hue = [...String(name || '?')].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7);
-  const a = el('span', { class: 'avatar' }, String(name || '?').charAt(0).toUpperCase());
-  a.style.background = `hsl(${hue} 35% 32%)`;
-  return a;
-}
-
 function renderResults() {
   const box = $('results');
   box.classList.toggle('stale', searching && shownListings.length > 0);
@@ -677,15 +601,17 @@ function renderResults() {
 
 async function more() {
   if (!lastResult) return;
+  const mine = lastResult;
   $('more').disabled = true;
   try {
-    const next = lastResult.hashes.slice(shownListings.length, shownListings.length + 10);
-    const res = await overlay.listings({ queryId: lastResult.queryId, hashes: next });
+    const next = mine.hashes.slice(shownListings.length, shownListings.length + 10);
+    const res = await overlay.listings({ queryId: mine.queryId, hashes: next });
+    if (lastResult !== mine) return;
     shownListings = shownListings.concat(res.listings);
     renderMods();
     renderResults();
   } catch (err) {
-    setStatus({ message: errorText(err), isError: true });
+    if (lastResult === mine) setStatus({ message: errorText(err), isError: true });
   } finally {
     $('more').disabled = false;
   }
@@ -694,14 +620,16 @@ async function more() {
 // Vuelve a pedir los anuncios en pantalla (otro idioma o divisa). Usa la caché.
 async function refetchListings() {
   if (!lastResult || !shownListings.length) return;
+  const mine = lastResult; // si se copia otro objeto o se busca otra vez a mitad, esta respuesta ya no vale
   try {
-    const res = await overlay.listings({ queryId: lastResult.queryId, hashes: lastResult.hashes.slice(0, shownListings.length) });
+    const res = await overlay.listings({ queryId: mine.queryId, hashes: mine.hashes.slice(0, shownListings.length) });
+    if (lastResult !== mine) return;
     shownListings = res.listings;
-    lastResult.url = res.url;
+    mine.url = res.url;
     renderResults();
     renderPrice();
   } catch (err) {
-    setStatus({ message: errorText(err), isError: true });
+    if (lastResult === mine) setStatus({ message: errorText(err), isError: true });
   }
 }
 
@@ -929,6 +857,7 @@ async function loadSettings() {
   const cfg = await overlay.getConfig();
   lang = cfg.lang;
   hotkey = cfg.hotkey;
+  marketHotkey = cfg.marketHotkey || '';
   baseCurrency = cfg.baseCurrency;
   for (const c of cfg.currencies) currencyNames[c.id] = currencyNames[c.id] || c.label;
   $('lang').replaceChildren(...cfg.langs.map((l) => el('option', { value: l.id, selected: l.id === cfg.lang }, l.label)));
@@ -989,6 +918,9 @@ $('pin').addEventListener('click', (e) => {
   overlay.pin(on);
 });
 $('settingsBtn').addEventListener('click', () => toggleSettings());
+$('marketBtn').addEventListener('click', async () => {
+  try { await overlay.openMarket(); } catch (err) { setStatus({ message: errorText(err), isError: true }); }
+});
 $('settings').addEventListener('click', (e) => { if (e.target === $('settings')) toggleSettings(false); });
 $('league').addEventListener('change', (e) => overlay.setConfig({ league: e.target.value }));
 $('lang').addEventListener('change', async (e) => {

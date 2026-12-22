@@ -27,6 +27,7 @@
     <div class="actions">
       <span id="link" class="link-dot hidden" role="img"></span>
       <button id="updateBtn" class="icon update-pill hidden" data-icon="download" data-icon-size="15" data-i18n-title="update.available"></button>
+      <button id="marketBtn" class="icon pc-only" data-icon="layout" data-icon-size="15"></button>
       <button id="pin" class="icon" data-i18n-title="btn.pin">
         <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4h6l-1 6 3 3H7l3-3z"/><path d="M12 13v7"/></svg>
       </button>
@@ -54,6 +55,7 @@
           </ol>
           <p class="hint tip" data-icon="spark" data-icon-size="13"><span data-i18n="empty.advanced"></span></p>
           <p class="hint pc-only"><span data-i18n="empty.hotkey"></span> <span id="emptyHotkey"></span></p>
+          <p class="hint pc-only"><span data-i18n="empty.market"></span> <span id="emptyMarketHotkey"></span></p>
         </div>
 
         <!-- Equipo: búsqueda por afijos -->
@@ -264,10 +266,12 @@
   <script src="../tiers-data.js"></script>
   <script src="../tiers.js"></script>
   <script src="../remote.js"></script>
+  <script src="../market.js"></script>
   <!-- Lógica de la app: backend.js en el PC (habla con la parte en Rust), phone.js en el móvil (habla con el PC) -->
   <script src="backend.js"></script>
   <script src="phone.js"></script>
   <script src="icons.js"></script>
+  <script src="ui.js"></script>
   <script src="app.js"></script>
   <script src="smoke.js"></script>
 </body>

@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#13100c">
+  <meta name="referrer" content="no-referrer">
+  <link rel="icon" href="../renderer/img/mark.svg">
+  <title>POE2 Price Overlay</title>
+  <link rel="stylesheet" href="../renderer/style.css">
+  <link rel="stylesheet" href="market.css">
+</head>
+<body class="mk">
+  <header class="mk-top">
+    <div class="brand"><img src="../renderer/img/mark.svg" alt=""><span class="wordmark" data-i18n="market.title"></span></div>
+    <nav class="tabs">
+      <button class="tab active" data-view="search" data-icon="search" data-icon-size="15"><span data-i18n="market.tabSearch"></span></button>
+      <button class="tab" data-view="exchange" data-icon="swap" data-icon-size="15"><span data-i18n="market.tabExchange"></span></button>
+      <button class="tab" data-view="recent" data-icon="clock" data-icon-size="15"><span data-i18n="market.tabRecent"></span><span id="recentCount" class="count"></span></button>
+    </nav>
+    <div class="mk-right">
+      <div id="budget" class="budget hidden" data-i18n-title="budget.title"></div>
+      <select id="league" data-i18n-title="settings.league"></select>
+      <span id="link" class="link-dot" role="img"></span>
+    </div>
+  </header>
+  <div id="notice" class="mk-notice hidden" role="status"></div>
+
+  <main id="main">
+    <section id="viewSearch" class="view">
+      <!-- Objeto y precio: siempre a la vista -->
+      <div id="summary" class="summary">
+        <div id="subject" class="subject"></div>
+        <div id="prices" class="prices"></div>
+        <div class="summary-tools">
+          <select id="sort" data-i18n-title="market.sort"></select>
+          <button id="openTrade" class="ghost hidden" data-icon="external" data-icon-size="15" data-i18n-title="market.openTrade"><span data-i18n="search.openWebShort"></span></button>
+        </div>
+      </div>
+
+      <form id="form" class="left" autocomplete="off">
+        <div class="finder">
+          <div id="itemSlot" class="grow"></div>
+          <select id="status"></select>
+        </div>
+        <div id="quick" class="quick hidden"></div>
+        <div id="panel" class="panel">
+          <div id="filterCol" class="filter-col"></div>
+          <div id="statCol" class="stat-col"></div>
+        </div>
+        <div class="form-actions">
+          <button id="search" type="submit" class="primary" data-icon="search" data-icon-size="16"><span data-i18n="search.button"></span> <kbd>Enter</kbd></button>
+          <button id="clear" type="button" class="ghost"><span data-i18n="market.clear"></span></button>
+          <button id="togglePanel" type="button" class="ghost push" data-icon="sliders" data-icon-size="15"><span></span></button>
+          <button id="toggleSide" type="button" class="ghost wide-only" data-icon="columns" data-icon-size="15" data-i18n-title="market.sideBySide"></button>
+        </div>
+      </form>
+
+      <div class="right">
+        <div id="similar" class="similar hidden" role="status"></div>
+        <div id="results" class="cards" aria-live="polite"></div>
+        <button id="more" class="ghost hidden"><span data-i18n="search.more"></span></button>
+      </div>
+    </section>
+
+    <section id="viewExchange" class="view hidden">
+      <div id="ninja" class="ninja hidden"></div>
+      <form id="exchangeForm" autocomplete="off">
+        <div class="sides">
+          <div id="want" class="side-box"></div>
+          <button id="swap" type="button" class="ghost" data-icon="swap" data-icon-size="18" data-i18n-title="market.swap"></button>
+          <div id="have" class="side-box"></div>
+        </div>
+        <div class="form-actions">
+          <button id="exchangeSearch" type="submit" class="primary" data-icon="search" data-icon-size="16"><span data-i18n="search.button"></span> <kbd>Enter</kbd></button>
+          <button id="exchangeClear" type="button" class="ghost"><span data-i18n="market.clear"></span></button>
+          <label class="inline"><span data-i18n="market.minimum"></span> <input id="minimum" class="num" type="number" min="0"></label>
+          <button id="exchangeTrade" type="button" class="ghost push hidden" data-icon="external" data-icon-size="15"><span data-i18n="market.openTrade"></span></button>
+        </div>
+      </form>
+      <div id="offers"></div>
+    </section>
+
+    <section id="viewRecent" class="view hidden">
+      <div class="section-head"><button id="clearRecent" class="ghost danger push" data-icon="trash" data-icon-size="14"><span data-i18n="market.recentClear"></span></button></div>
+      <div id="recentList" class="recent-list"></div>
+    </section>
+  </main>
+  <div id="toast" class="toast hidden" role="status"></div>
+
+  <script src="../i18n.js"></script>
+  <script src="../query.js"></script>
+  <script src="../remote.js"></script>
+  <script src="../market.js"></script>
+  <!-- Conexión con la app (window.market) -->
+  <script src="link.js"></script>
+  <script src="../renderer/icons.js"></script>
+  <script src="../renderer/ui.js"></script>
+  <script src="combo.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

@@ -107,13 +107,8 @@
     return { query, sort: { price: 'asc' } };
   }
 
-  // Nadie vende uno con todos los afijos: busca lo más parecido.
-  //  1. El mayor número de afijos con el que sí hay anuncios. Con más afijos nunca hay más
-  //     anuncios, así que se busca por bisección (3 peticiones como mucho con 7 afijos).
-  //  2. Si no, un objeto del mismo tipo con la mitad de los afijos, sin mínimos ni otros filtros.
-  // run(spec) hace la búsqueda y devuelve {total, ...}. Resultado: {kind, need, of, res} o null.
-  async function findSimilar(spec, run) {
-    const of = (spec.stats || []).length;
+  // Paso 1 de findSimilar. run(need) busca los que tienen al menos `need` de los `of` afijos.
+  async function findPartial(of, run) {
     let best = null;
     let lo = 1;
     let hi = of - 1;
@@ -121,13 +116,24 @@
       const need = Math.ceil((lo + hi) / 2);
       let res;
       try {
-        res = await run({ ...spec, atLeast: need });
+        res = await run(need);
       } catch (err) {
         if (best && err.code === 'error.rateLimit') return best; // mejor eso que nada
         throw err;
       }
       if (res.total) { best = { kind: 'partial', need, of, res }; lo = need + 1; } else hi = need - 1;
     }
+    return best;
+  }
+
+  // Nadie vende uno con todos los afijos: busca lo más parecido.
+  //  1. El mayor número de afijos con el que sí hay anuncios. Con más afijos nunca hay más
+  //     anuncios, así que se busca por bisección (3 peticiones como mucho con 7 afijos).
+  //  2. Si no, un objeto del mismo tipo con la mitad de los afijos, sin mínimos ni otros filtros.
+  // run(spec) hace la búsqueda y devuelve {total, ...}. Resultado: {kind, need, of, res} o null.
+  async function findSimilar(spec, run) {
+    const of = (spec.stats || []).length;
+    const best = await findPartial(of, (need) => run({ ...spec, atLeast: need }));
     if (best) return best;
 
     const need = Math.ceil(of / 2);
@@ -175,16 +181,16 @@
   }
 
   // Mercado de cambio a granel: ofertas que venden `want` a cambio de `have`.
-  function buildExchangeQuery(want, have) {
+  function buildExchangeQuery(want, have, { minimum } = {}) {
     return {
-      query: { status: { option: 'online' }, have: [].concat(have), want: [].concat(want) },
+      query: { status: { option: 'online' }, have: [].concat(have), want: [].concat(want), ...(minimum ? { minimum } : {}) },
       sort: { have: 'asc' },
       engine: 'new',
     };
   }
 
 
-  const api = { buildQuery, findSimilar, matchStats, buildExchangeQuery, categoryFor, resolveBaseType, defaultMin, CATEGORY_BY_CLASS };
+  const api = { buildQuery, findSimilar, findPartial, matchStats, buildExchangeQuery, categoryFor, resolveBaseType, defaultMin, CATEGORY_BY_CLASS };
   if (isNode) module.exports = api;
   else (root.POE = root.POE || {}).query = api;
 })(typeof window !== 'undefined' ? window : globalThis);

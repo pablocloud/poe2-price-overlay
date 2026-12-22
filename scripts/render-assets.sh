@@ -66,6 +66,14 @@ shoot_phone docs/screenshots/phone-es.png "$(page 'view=item&lang=es&phone=1')"
 shoot docs/screenshots/second-screen.png 500,560 "$(page 'view=item&lang=en&settings=phone')"
 shoot docs/screenshots/second-screen-es.png 500,560 "$(page 'view=item&lang=es&settings=phone')"
 
+market() { # nombre  parámetros: la página de mercado en los dos idiomas
+  shoot "docs/screenshots/$1.png" 1440,900 "http://127.0.0.1:$PORT/market/index.html?$2&lang=en" 1.5
+  shoot "docs/screenshots/$1-es.png" 1440,900 "http://127.0.0.1:$PORT/market/index.html?$2&lang=es" 1.5
+}
+market market 'view=item'
+market market-search 'view=search&side=1'
+market market-exchange 'view=exchange'
+
 echo "Portada"
 shoot docs/banner.png 1280,640 "file://$ROOT/scripts/assets/banner.html" 2
 sips -Z 1280 docs/banner.png --out docs/social-preview.png >/dev/null

@@ -131,6 +131,57 @@
     return;
   }
 
+  // Web de mercado (POE2_OVERLAY_SMOKE=market, la lanza scripts/smoke-market.js): la abre como el
+  // botón, y «copia» objetos cuando hay una pestaña conectada.
+  if (overlay._info().smokeMode.startsWith('market')) {
+    const manual = overlay._info().smokeMode === 'market-manual'; // con un navegador de verdad
+    const { invoke } = window.__TAURI__.core;
+    const visible = () => window.__TAURI__.window.getCurrentWindow().isVisible();
+    const webs = async (yes, ms) => {
+      const end = Date.now() + ms;
+      while (Date.now() < end) {
+        if (((await invoke('remote_info')).webs > 0) === yes) return true;
+        await wait(300);
+      }
+      return false;
+    };
+    try {
+      check('sin usarla, no hay ningún puerto abierto', (await invoke('remote_info')).port === 0);
+      const shortcut = await invoke('smoke_market');
+      let started = false;
+      for (let i = 0; i < 40 && !started; i++) { await wait(250); started = (await invoke('remote_info')).port > 0; }
+      check('Alt+Shift+Y está registrado y enciende la web', shortcut && started);
+      const url = await overlay.openMarket();
+      const info = await invoke('remote_info');
+      check('se abre solo para este equipo', /^http:\/\/127\.0\.0\.1:\d+\/[a-z0-9]{16}\/market\/index\.html#app$/.test(url) && info.port > 0 && info.addresses.length === 0);
+      check('la segunda pantalla sigue apagada', (await overlay.remoteInfo()).on === false);
+      await overlay.hide();
+      await invoke('smoke_log', { msg: `WEB ${url}` });
+      check('web conectada', await webs(true, 600000));
+      await wait(manual ? 15000 : 1500);
+      await invoke('smoke_copy', { text: RING_PLAIN });
+      await wait(2500);
+      check('con la web abierta, la ventana sigue oculta', !(await visible()));
+      if (!manual) {
+        await until(() => /Grim Loop/.test($('#itemName').textContent), 20000);
+        check('la ventana no repite la búsqueda', !$('#results .listing') && $('#priceCard').classList.contains('idle'), $('#priceInfo').textContent);
+      }
+      // La web avisa de que ha acabado de buscar poniendo el mínimo en «exacto»: toca cambiar el idioma.
+      let asked = false;
+      for (let i = 0; i < 1800 && !asked && await webs(true, 1); i++) { await wait(500); asked = (await overlay.getConfig()).minMode === 'exact'; }
+      if (!manual || asked) check('la web recuerda el mínimo elegido', asked);
+      if (asked) await overlay.setConfig({ lang: 'en' });
+      check('web cerrada', await webs(false, 900000));
+      await invoke('smoke_copy', { text: ALCHEMY });
+      await wait(1500);
+      check('sin la web, la ventana vuelve a salir', await visible());
+    } catch (err) {
+      check('sin excepciones', false, String((err && err.stack) || err));
+    }
+    await finish();
+    return;
+  }
+
   try {
     // 1. Anillo raro copiado de un juego en inglés, interfaz en español.
     overlay._handleItemText(RING);

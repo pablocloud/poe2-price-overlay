@@ -25,6 +25,7 @@
 - 🛒 **What you can buy now**: it searches instant buyout and in-person trades with online sellers at the same time.
 - 🪶 **Tiny**: a small installer built with [Tauri](https://tauri.app). It uses your system's web view instead of bundling a whole browser.
 - 🧭 **Stays out of your way**: always on top, it does not steal focus from the game, and your clipboard is restored after reading the item.
+- 🔎 **A full market in your browser**: search like on the trade site, by item, stats and filters. With it open, the items you copy are searched there.
 - 📱 **Second screen**: open it on your phone over Wi-Fi and every item you copy shows up there too, with nothing to install.
 - 🌍 **English and Spanish**: the whole UI, the affixes and the listings. The game language is detected automatically.
 - 🔄 **Updates itself**: when a new version is out, it tells you what changed and installs it with one click.
@@ -85,6 +86,7 @@ AppImage: `chmod +x POE2-Price-Overlay-Linux.AppImage` and run it. The always-on
 | `Ctrl+C` in game | Price check the item under the cursor |
 | `Ctrl+Alt+C` in game | Same, with the exact tiers given by the game |
 | `Alt+Shift+P` | Show or hide the window |
+| `Alt+Shift+Y` | Open the [market](#market-in-your-browser) in the browser |
 | `Enter` / `Esc` | Search / hide |
 
 ## Features
@@ -117,6 +119,28 @@ Listings show GGG's own tier for each affix, merged lines included (`P7+S2`). Im
 <tr>
 <td width="50%"><img src="docs/screenshots/similar.png" alt="Similar items when nobody sells an exact match"><br><br><img src="docs/screenshots/compare.png" alt="Comparing searches"></td>
 <td width="50%"><img src="docs/screenshots/history.png" alt="History of checked items"><br><br><img src="docs/screenshots/settings.png" alt="Settings"></td>
+</tr>
+</table>
+
+### Market in your browser
+A page laid out like the official trade site, for the searches that do not fit in a small window. Open it with **Alt+Shift+Y**, with the button at the top of the window or from the tray icon.
+
+- **Copy an item and it opens there.** While the page is open, Ctrl+C in game fills in the search with the item's stats and shows the listings, and the overlay window stays out of the way. Close the page and the window comes back.
+- **Search from scratch**: pick the item by name, base or category, add any stat with its minimum and maximum, and use the same filters as the trade site (equipment, requirements, endgame, miscellaneous and price).
+- **Stat groups**: all of these, none of these, at least a few, or only within a range if the item has them.
+- **Sort** by price, DPS, armour, evasion, energy shield, item level, newest or any stat you are searching for.
+- Each listing shows its properties, DPS, the tier of every affix, the price and the seller. The + next to a stat adds it to your search.
+- **Copy message** gives you the whisper for in-person trades. Instant buyouts are completed on the official site: **Buy on the website** opens the same search there.
+- **Currency exchange**: choose what you want and what you have, and compare the offers with the poe.ninja price.
+- **Recent** keeps your last searches, and you can pin the ones you use most.
+
+The page is served by the app itself, on this computer only, at an address with a secret code. After you use it once, it is ready whenever the app is open.
+
+<img src="docs/screenshots/market.png" alt="An item copied in game, searched in the market page" width="100%">
+<table>
+<tr>
+<td width="50%"><img src="docs/screenshots/market-search.png" alt="Spears sorted by DPS, with the filters on the left"></td>
+<td width="50%"><img src="docs/screenshots/market-exchange.png" alt="Currency exchange with the poe.ninja price"></td>
 </tr>
 </table>
 
@@ -171,7 +195,7 @@ GGG has not reviewed or approved this app. It is built to stay out of the game a
 
 GGG can change its rules or that API at any time. If in doubt, read its [developer guidelines](https://www.pathofexile.com/developer/docs).
 
-**Privacy.** There is no account and no telemetry. The app only connects to `pathofexile.com` (trade search), `poe.ninja` (currency prices) and `github.com` (to check for updates). Settings and history stay on your computer. If you turn on the second screen, your phone gets the items and the history straight from the PC over your own network, without going through any server.
+**Privacy.** There is no account and no telemetry. The app only connects to `pathofexile.com` (trade search), `poe.ninja` (currency prices) and `github.com` (to check for updates). Settings and history stay on your computer. If you turn on the second screen, your phone gets the items and the history straight from the PC over your own network, without going through any server. The market page works the same way, inside your own computer.
 
 ## FAQ
 
@@ -191,6 +215,18 @@ GGG limits how many searches each player can make per minute. The dots next to t
 <summary><b>A tier shows “?”</b></summary>
 
 With a plain Ctrl+C the game does not say which affix produced a line, and some values fit more than one tier (for example, rarity can be a prefix or a suffix). Hover the tier to see the options, or copy with **Ctrl+Alt+C** to get the exact tier from the game.
+</details>
+
+<details>
+<summary><b>The market page says there is no connection to the app</b></summary>
+
+The page needs the app open. If you closed it, open it again and the page reconnects on its own. If the link is no longer valid (for example, because you changed the code of the second screen), open the market again with `Alt+Shift+Y`.
+</details>
+
+<details>
+<summary><b>I copy an item and the window does not appear</b></summary>
+
+If the market page is open in a tab, the item is searched there. Close that tab to go back to the window. With several tabs open, only one receives the items, and the others have a button to take over.
 </details>
 
 <details>
@@ -216,6 +252,7 @@ npm run build       # installer for the current system, in src-tauri/target/rele
 npm test            # unit tests (no network)
 npm run smoke       # end-to-end test with the real app and API (uses about 5 searches)
 npm run smoke:phone # same for the second screen (1 search). Add -- --manual to try it with a real phone
+npm run smoke:market # same for the market page (4 searches). Add -- --manual to try it in your browser
 npm run preview     # UI with sample data in the browser, no Tauri or network needed
 npm run try         # copies a sample item to try the running app without the game
 npm run assets      # regenerate icons, installer background, screenshots and banner (macOS + Chrome)
@@ -241,11 +278,12 @@ Every push to `main` runs the tests and the [Build & Release workflow](.github/w
 
 | Path | What it does |
 |---|---|
-| `src-tauri/src/lib.rs` | Native side (Rust): overlay window, clipboard, shortcut, tray and positioning |
-| `src-tauri/src/remote.rs` | Second screen: small web server for the local network, with the secret code in the address |
+| `src-tauri/src/lib.rs` | Native side (Rust): overlay window, clipboard, shortcuts, tray and positioning |
+| `src-tauri/src/remote.rs` | Small web server for the second screen (local network) and the market page (this computer only), with the secret code in the address |
 | `src-tauri/capabilities/` | What the window may do: only the trade sites, poe.ninja and its own data folder |
 | `src/renderer/` | Interface (`app.js`), app logic (`backend.js` on the PC, `phone.js` on the phone) and styles |
-| `src/remote.js` | What the phone can ask the PC for, and its connection |
+| `src/market/`, `src/market.js` | Market page, and how its form becomes a trade query |
+| `src/remote.js` | What the phone and the market page can ask the app for, and their connection |
 | `src/parser.js` | Turns the copied text into an item (header, properties, affixes and tier ranges) |
 | `src/stats.js` | Matches each line with its trade stat ID and computes totals and free affixes |
 | `src/query.js`, `src/trade.js` | Search queries and the trade API client with its rate limiter |
@@ -265,6 +303,7 @@ Bug reports and pull requests are welcome. If an item is not recognised or a pri
 
 - The median uses the 10 cheapest listings.
 - poe.ninja does not price everything (lineage gems, for example). Those prices stay in their original currency.
+- The market has no weighted sums: GGG only accepts them from logged-in players, and the app never uses your account.
 - Spanish item headers (`Clase de objeto`, `Rareza`…) have not been tested with the real game client yet.
 
 ## Credits

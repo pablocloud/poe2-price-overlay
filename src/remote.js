@@ -1,6 +1,6 @@
 // Módulo compartido: se carga con require() en Node (pruebas) y con <script>
 // en la ventana de Tauri y en el navegador del móvil (queda en window.POE.remote).
-// Segunda pantalla: qué puede pedir el móvil al PC (answer) y cómo lo pide (RemoteClient).
+// Segunda pantalla y web de mercado: qué pueden pedir al PC (answer) y cómo lo piden (RemoteClient).
 (function (root) {
   'use strict';
   const isNode = typeof module !== 'undefined' && Boolean(module.exports);
@@ -44,6 +44,14 @@
       case 'setConfig':
         if (first && MIN_MODES.includes(first.minMode)) await overlay.setConfig({ minMode: first.minMode });
         return null;
+      // Web de mercado (src/market)
+      case 'marketData': return overlay.marketData();
+      case 'marketSearch': {
+        const { call, ...request } = first || {};
+        return overlay.marketSearch(request, (phase) => push('progress', { call, phase }));
+      }
+      case 'marketListings': return overlay.marketListings(first || {});
+      case 'marketExchange': return overlay.marketExchange(first || {});
       default: throw new Error('Unknown method');
     }
   }
@@ -52,8 +60,10 @@
   // Pregunta por novedades sin parar (el PC retiene la respuesta hasta que hay algo) y avisa
   // del estado de la conexión: 'on', 'off' (se sigue intentando) o 'expired' (código cambiado).
   class RemoteClient {
-    constructor({ base, fetchImpl, sleep, id }) {
+    // web: true en la web de mercado; el PC la cuenta aparte de los móviles.
+    constructor({ base, fetchImpl, sleep, id, web }) {
       this.base = base;
+      this.web = Boolean(web);
       this.fetchImpl = fetchImpl || ((...args) => fetch(...args));
       this.sleep = sleep || ((ms) => new Promise((r) => setTimeout(r, ms)));
       this.id = id || newCode();
@@ -63,7 +73,7 @@
       this.run = 0;
       this.item = null;      // último objeto entregado: {id, signature}
       this.calls = new Map(); // búsquedas en curso -> onProgress
-      this.handlers = { item: [], loading: [], error: [], state: [] };
+      this.handlers = { item: [], loading: [], error: [], state: [], config: [] };
     }
 
     on(kind, cb) { this.handlers[kind].push(cb); }
@@ -91,7 +101,7 @@
         const timer = setTimeout(() => abort.abort(), POLL_TIMEOUT);
         let events = null;
         try {
-          const res = await this.fetchImpl(`${this.base}api/poll?since=${this.since}&c=${this.id}`, { cache: 'no-store', signal: abort.signal });
+          const res = await this.fetchImpl(`${this.base}api/poll?since=${this.since}&c=${this.id}${this.web ? '&k=web' : ''}`, { cache: 'no-store', signal: abort.signal });
           if (res.status === 404) {
             this.running = false;
             this.setState('expired');
@@ -139,11 +149,13 @@
       return data;
     }
 
-    async search(spec, onProgress = () => {}) {
+    // Petición larga que va contando por dónde va: onProgress(fase).
+    async callWithProgress(method, request, onProgress = () => {}) {
       const call = newCode();
       this.calls.set(call, onProgress);
-      try { return await this.call('search', { spec, call }); } finally { this.calls.delete(call); }
+      try { return await this.call(method, { ...request, call }); } finally { this.calls.delete(call); }
     }
+    search(spec, onProgress) { return this.callWithProgress('search', { spec }, onProgress); }
   }
 
   const api = { DEFAULT_PORT, newCode, phoneUrl, publicConfig, answer, RemoteClient };
