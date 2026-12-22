@@ -50,6 +50,7 @@
    *   item: {rarity, name, baseType, category, itemLevel, corrupted},
    *   useBase: bool, ilvlMin: number|null, onlineOnly: bool,
    *   stats: [{id, min, max}],   // solo los activados
+   *   atLeast: number|undefined, // basta con que coincidan N de esos stats (por defecto, todos)
    * }
    */
   function buildQuery(spec) {
@@ -95,7 +96,60 @@
       query.stats[0].filters.push(filter);
     }
 
+    if (spec.atLeast && spec.atLeast < query.stats[0].filters.length) {
+      query.stats[0].type = 'count';
+      query.stats[0].value = { min: spec.atLeast };
+    }
+
     return { query, sort: { price: 'asc' } };
+  }
+
+  // Nadie vende uno con todos los afijos: busca lo más parecido.
+  //  1. El mayor número de afijos con el que sí hay anuncios. Con más afijos nunca hay más
+  //     anuncios, así que se busca por bisección (3 peticiones como mucho con 7 afijos).
+  //  2. Si no, un objeto del mismo tipo con la mitad de los afijos, sin mínimos ni otros filtros.
+  // run(spec) hace la búsqueda y devuelve {total, ...}. Resultado: {kind, need, of, res} o null.
+  async function findSimilar(spec, run) {
+    const of = (spec.stats || []).length;
+    let best = null;
+    let lo = 1;
+    let hi = of - 1;
+    while (lo <= hi) {
+      const need = Math.ceil((lo + hi) / 2);
+      let res;
+      try {
+        res = await run({ ...spec, atLeast: need });
+      } catch (err) {
+        if (best && err.code === 'error.rateLimit') return best; // mejor eso que nada
+        throw err;
+      }
+      if (res.total) { best = { kind: 'partial', need, of, res }; lo = need + 1; } else hi = need - 1;
+    }
+    if (best) return best;
+
+    const need = Math.ceil(of / 2);
+    const relaxed = {
+      ...spec, useBase: false, ilvlMin: null, qualityMin: null, socketsMin: null, corrupted: 'any',
+      stats: (spec.stats || []).map((s) => ({ id: s.id })), atLeast: need,
+    };
+    if (JSON.stringify(buildQuery(relaxed)) === JSON.stringify(buildQuery(spec))) return null;
+    const res = await run(relaxed);
+    return res.total ? { kind: 'relaxed', need, of, res } : null;
+  }
+
+  // Compara los afijos de un anuncio con los buscados. Para cada uno: 'yes', 'low' (lo tiene,
+  // pero fuera de los límites pedidos), 'no', o null si no se puede saber (totales).
+  function matchStats(mods, stats) {
+    return stats.map((s) => {
+      if (s.id.startsWith('pseudo.')) return null;
+      const mod = mods.find((m) => m.statId === s.id);
+      if (!mod) return 'no';
+      const min = cleanNumber(s.min);
+      const max = cleanNumber(s.max);
+      // Con valores negativos ("reduced") el signo del texto no es fiable: basta con que esté.
+      if (mod.value == null || (min ?? 0) < 0 || (max ?? 0) < 0) return 'yes';
+      return (min !== undefined && mod.value < min) || (max !== undefined && mod.value > max) ? 'low' : 'yes';
+    });
   }
 
   // Mínimo por defecto según el modo elegido:
@@ -120,7 +174,7 @@
   }
 
 
-  const api = { buildQuery, buildExchangeQuery, categoryFor, resolveBaseType, defaultMin, CATEGORY_BY_CLASS };
+  const api = { buildQuery, findSimilar, matchStats, buildExchangeQuery, categoryFor, resolveBaseType, defaultMin, CATEGORY_BY_CLASS };
   if (isNode) module.exports = api;
   else (root.POE = root.POE || {}).query = api;
 })(typeof window !== 'undefined' ? window : globalThis);

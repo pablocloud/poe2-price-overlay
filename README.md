@@ -107,6 +107,7 @@ Listings show GGG's own tier for each affix, merged lines included (`P7+S2`). Im
 - Pseudo totals you can filter on: elemental, chaos and total resistances, attributes, life, and empty prefixes or suffixes.
 - Filters for exact base, item level, quality, sockets, corrupted state and online sellers.
 - Each search is kept with what changed (affixes added in green, removed in red), the number of listings, the cheapest and the median. Click a row to bring that selection back.
+- If nobody sells one with every affix, the app looks for the closest matches (as many affixes in common as possible). Each listing shows how many it has, and each affix how many of the listings carry it, so you know which one to untick.
 
 <table>
 <tr>

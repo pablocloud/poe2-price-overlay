@@ -2,7 +2,7 @@
 /* global overlay */
 // Prueba de extremo a extremo, dentro de la propia ventana. Solo se ejecuta con
 // POE2_OVERLAY_SMOKE=1 (npm run smoke). Usa la API real de trade y poe.ninja y
-// gasta 2-3 búsquedas del límite de GGG. No toca el portapapeles ni tus datos.
+// gasta unas 5 búsquedas del límite de GGG. No toca el portapapeles ni tus datos.
 
 (async function () {
   await overlay.ready;
@@ -24,6 +24,13 @@
     'Requires: Level 40', '--------', 'Item Level: 80', '--------',
     '+25% to Fire Resistance (implicit)', '--------',
     '+63 to maximum Life', '+20 to Intelligence', '+31% to Fire Resistance', '+12% to Cold Resistance',
+  ].join('\n');
+  // Anillo casi perfecto: no hay ninguno igual a la venta y se buscan parecidos.
+  const RING_TOP = [
+    'Item Class: Rings', 'Rarity: Rare', 'Doom Spiral', 'Ruby Ring', '--------',
+    'Requires: Level 80', '--------', 'Item Level: 82', '--------',
+    '+119 to maximum Life', '18% increased Rarity of Items found', '+45% to Fire Resistance',
+    '+45% to Cold Resistance', '+45% to Lightning Resistance', '+33 to Dexterity',
   ].join('\n');
   const ALCHEMY = [
     'Item Class: Stackable Currency', 'Rarity: Currency', 'Orb of Alchemy', '--------',
@@ -119,6 +126,14 @@
     check('rango del tier al pasar el ratón', calculated(), ($('.mod.prefix .tier') || {}).title);
     await overlay.setConfig({ autoSearch: true });
 
+    // 4c. Sin anuncios iguales: busca parecidos y dice qué afijos tiene cada uno.
+    overlay._handleItemText(RING_TOP);
+    await until(() => /Doom Spiral/.test($('#itemName').textContent)
+      && ($$('#results .listing:not(.skeleton)').length > 0 || $('#status.error')), 45000);
+    const texts = (sel) => $$(sel).map((n) => n.textContent).join(' ');
+    check('sin anuncios iguales, muestra parecidos', !$('#similar').classList.contains('hidden') && $$('.listing .match').length > 0,
+      `${$('#similar').textContent} | anuncios ${texts('.listing .match')} | afijos ${texts('.mod .seen')} ${statusText()}`);
+
     // 5. Objeto apilable: precio de poe.ninja + mercado de cambio.
     overlay._handleItemText(ALCHEMY);
     await until(() => !$('#stackView').classList.contains('hidden') && $('#ninja').innerText.trim());
@@ -129,8 +144,8 @@
 
     // 6. Historial.
     $('#tabHistory').click();
-    await until(() => $$('#historyList .hist').length >= 3, 5000);
-    check('historial con los tres objetos', $$('#historyList .hist').length === 3, `${$$('#historyList .hist').length}`);
+    await until(() => $$('#historyList .hist').length >= 4, 5000);
+    check('historial con los cuatro objetos', $$('#historyList .hist').length === 4, `${$$('#historyList .hist').length}`);
   } catch (err) {
     check('sin excepciones', false, String((err && err.stack) || err));
   }

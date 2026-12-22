@@ -13,8 +13,8 @@
   const AppData = fsApi.BaseDirectory.AppData;
 
   const { parseItem, cleanMarkup } = POE.parser;
-  const { StatIndex, computePseudo, renderStat } = POE.stats;
-  const { buildQuery, buildExchangeQuery, categoryFor, resolveBaseType, defaultMin } = POE.query;
+  const { StatIndex, computePseudo, renderStat, modValue } = POE.stats;
+  const { buildQuery, buildExchangeQuery, findSimilar, categoryFor, resolveBaseType, defaultMin } = POE.query;
   const { TradeClient } = POE.trade;
   const { PriceBook, roundPrice } = POE.prices;
   const { History, toCSV } = POE.history;
@@ -24,6 +24,7 @@
   const TOGGLE_HOTKEY = 'Alt+Shift+P';
   const DATA_TTL_MS = 24 * 60 * 60 * 1000;
   const SEARCH_CACHE_MS = 3 * 60 * 1000;
+  const SIMILAR_MAX_WAIT = 11 * 1000; // al buscar parecidos se espera a que pase la ventana corta de GGG (10 s)
   const BASE_CURRENCIES = ['exalted', 'divine', 'chaos'];
 
   let info = { os: '', version: '0', smoke: false, smokeScript: false };
@@ -345,6 +346,12 @@
   }
 
   // ---------- Búsqueda ----------
+  // Línea de un anuncio, con su ID de stat ("stat.explicit.stat_123" -> "explicit.stat_123") y valor.
+  function listingMod(type, m) {
+    const text = cleanMarkup(m.description || m);
+    return { type, text, statId: m.hash ? m.hash.replace(/^stat\./, '') : null, value: modValue(text) };
+  }
+
   function simplifyListing(entry) {
     const { listing, item } = entry;
     const price = listing.price || null;
@@ -359,15 +366,16 @@
       ilvl: item.ilvl,
       corrupted: Boolean(item.corrupted),
       mods: [
-        ...(item.implicitMods || []).map((m) => ({ type: 'implicit', text: cleanMarkup(m.description || m) })),
-        ...(item.runeMods || []).map((m) => ({ type: 'rune', text: cleanMarkup(m.description || m) })),
+        ...(item.implicitMods || []).map((m) => listingMod('implicit', m)),
+        ...(item.runeMods || []).map((m) => listingMod('rune', m)),
         ...(item.explicitMods || []).map((m) => ({
-          type: 'explicit',
-          text: cleanMarkup(m.description || m),
+          ...listingMod('explicit', m),
           // Tier de cada afijo de la línea ("P2", o "P7+S2" si el juego suma dos afijos en ella).
           tier: m.mods && m.mods.length ? m.mods.map((x) => x.tier).filter(Boolean).join('+') || null : null,
         })),
-        ...(item.desecratedMods || []).map((m) => ({ type: 'desecrated', text: cleanMarkup(m.description || m) })),
+        ...(item.desecratedMods || []).map((m) => listingMod('desecrated', m)),
+        ...(item.fracturedMods || []).map((m) => listingMod('fractured', m)),
+        ...(item.craftedMods || []).map((m) => listingMod('crafted', m)),
       ],
     };
   }
@@ -399,32 +407,53 @@
 
   const budget = () => client.limiter.budget('search');
 
-  async function search(spec) {
-    if (!currentItem || currentItem.kind !== 'item') throw new Error(t(config.lang, 'error.noItem'));
-    try {
-      const body = buildQuery({ ...spec, item: currentItem.item });
-      const key = `${config.league}|${currentItem.gameLang}|${JSON.stringify(body)}`;
+  // onProgress('similar') avisa de que no hay anuncios y se están buscando parecidos.
+  async function search(spec, onProgress = () => {}) {
+    const target = currentItem;
+    if (!target || target.kind !== 'item') throw new Error(t(config.lang, 'error.noItem'));
+    const { league } = config;
+    let fromCache = true; // solo si ninguna de las peticiones ha gastado una búsqueda
+    const run = async (partial, options) => {
+      // Se ha copiado otro objeto entretanto: no se gastan más peticiones en este.
+      if (!currentItem || currentItem.id !== target.id) throw new Error('cancelled');
+      const body = buildQuery({ ...partial, item: target.item });
+      const key = `${league}|${target.gameLang}|${JSON.stringify(body)}`;
       const hit = searchCache.get(key);
-      let res;
-      let fromCache = false;
-      if (hit && Date.now() - hit.time < SEARCH_CACHE_MS) {
-        res = hit.res;
-        fromCache = true;
-      } else {
-        res = await client.search(currentItem.gameLang, config.league, body);
-        searchCache.set(key, { time: Date.now(), res });
+      if (hit && Date.now() - hit.time < SEARCH_CACHE_MS) return hit.res;
+      fromCache = false;
+      const res = await client.search(target.gameLang, league, body, options);
+      searchCache.set(key, { time: Date.now(), res });
+      return res;
+    };
+    try {
+      let res = await run(spec);
+      let similar = null;
+      if (!res.total) {
+        onProgress('similar');
+        try {
+          const found = await findSimilar({ ...spec, item: target.item }, (s) => run(s, { maxWait: SIMILAR_MAX_WAIT }));
+          if (found) {
+            res = found.res;
+            similar = { kind: found.kind, need: found.need, of: found.of };
+          }
+        } catch (err) {
+          if (err.code !== 'error.rateLimit') throw err;
+          similar = { kind: 'limited', seconds: err.params.seconds };
+        }
       }
       await ensurePrices();
       const listings = res.result.length ? await fetchAll(res.result.slice(0, 10), res.id) : [];
       const summary = summarize(listings);
-      await history.upsert(currentItem.id, {
+      const approximate = Boolean(similar && similar.kind !== 'limited');
+      await history.upsert(target.id, {
         time: new Date().toISOString(),
-        league: config.league,
+        league,
         listings: res.total,
         cheapest: summary.cheapest && summary.cheapest.value,
         median: summary.median && summary.median.value,
         currency: summary.median && summary.median.currency,
-        modsUsed: spec.stats.length,
+        modsUsed: approximate ? similar.need : spec.stats.length,
+        similar: approximate,
         source: 'trade',
       });
       return {
@@ -433,9 +462,10 @@
         hashes: res.result,
         listings,
         summary,
+        similar,
         fromCache,
         budget: budget(),
-        url: client.webUrl(config.lang, config.league, res.id),
+        url: client.webUrl(config.lang, league, res.id),
       };
     } catch (err) {
       throw localizedError(err);
@@ -499,6 +529,7 @@
       { key: 'median', label: L('history.median') },
       { key: 'currency', label: L('history.currency') },
       { key: 'modsUsed', label: L('history.modsUsed') },
+      { key: 'similar', label: L('history.similar') },
       { key: 'source', label: L('history.source') },
     ];
   }
@@ -638,7 +669,7 @@
     checkUpdate: async () => { await ready; return checkUpdate(); },
     installUpdate: async (onProgress) => { await ready; return installUpdate(onProgress); },
     openReleases: () => T.opener.openUrl(RELEASES_URL),
-    search: async (spec) => { await ready; return search(spec); },
+    search: async (spec, onProgress) => { await ready; return search(spec, onProgress); },
     listings: async (args) => { await ready; return listings(args); },
     exchange: async () => { await ready; return exchange(); },
     getHistory: async () => { await ready; return history.list(); },

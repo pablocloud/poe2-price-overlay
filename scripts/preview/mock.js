@@ -1,5 +1,5 @@
 // Datos de ejemplo para la vista previa (npm run preview) y las capturas del README.
-// ?view=empty|item|compare|stack|history|update  &lang=en|es  &settings=1  &progress=0.42
+// ?view=empty|item|similar|compare|stack|history|update  &lang=en|es  &settings=1  &progress=0.42
 (function () {
   const q = new URLSearchParams(location.search);
   const view = q.get('view') || 'item';
@@ -39,10 +39,17 @@
     const base = currency === 'divine' ? amount * 46 : amount;
     const f = 1 - (6 - k) * 0.08;
     const a = currency === 'divine' ? amount : Math.round(amount * f);
+    const mod = (type, id, es, en, value, tier) => ({ type, statId: `${type}.stat_${id}`, value, text: T(es, en), ...(tier ? { tier } : {}) });
     return {
       id: `h${i}`, price: { amount: a, currency }, priceBase: currency === 'divine' ? base : a,
       indexed: new Date(Date.now() - (i * 47 + 5) * 60e3).toISOString(), account: people[i], name: ['Doom Loop', 'Storm Knot', 'Grim Band', 'Rune Circle'][i % 4], typeLine: 'Ruby Ring', ilvl: 75 + (i % 7), corrupted: i === 6,
-      mods: [{ type: 'implicit', text: T('+27% a la resistencia al fuego', '+27% to Fire Resistance') }, { type: 'explicit', text: T('+128 a la vida máxima', '+128 to maximum Life'), tier: 'P1' }, { type: 'explicit', text: T('+39% a la resistencia al fuego', '+39% to Fire Resistance'), tier: 'S1' }, { type: 'explicit', text: T('+33% a la resistencia al frío', '+33% to Cold Resistance'), tier: 'S3' }, { type: 'explicit', text: T('21% más de rareza de los objetos encontrados', '21% increased Rarity of Items found'), tier: 'P2+S3' }],
+      mods: [
+        mod('implicit', 3372524247, '+27% a la resistencia al fuego', '+27% to Fire Resistance', 27),
+        mod('explicit', 3299347043, '+128 a la vida máxima', '+128 to maximum Life', 128, 'P1'),
+        mod('explicit', 3372524247, '+39% a la resistencia al fuego', '+39% to Fire Resistance', 39, 'S1'),
+        i % 3 ? mod('explicit', 4220027924, '+33% a la resistencia al frío', '+33% to Cold Resistance', 33, 'S3') : mod('explicit', 4220027924, '+18% a la resistencia al frío', '+18% to Cold Resistance', 18, 'S5'),
+        mod('explicit', 3917489142, '21% más de rareza de los objetos encontrados', '21% increased Rarity of Items found', 21, 'P2+S3'),
+      ],
     };
   };
   const ago = (m) => new Date(Date.now() - m * 60e3).toISOString();
@@ -73,12 +80,16 @@
       await new Promise(() => {});
     },
     openReleases() {},
-    async search(spec) {
+    async search(spec, onProgress = () => {}) {
       await new Promise((r) => setTimeout(r, 250)); n++;
+      // Con ?view=similar solo hay anuncios iguales si se quita la destreza.
+      const DEX = 'explicit.stat_3261801346';
+      const similar = view === 'similar' && spec.stats.some((s) => s.id === DEX) && { kind: 'partial', need: spec.stats.length - 2, of: spec.stats.length };
+      if (similar) { onProgress('similar'); await new Promise((r) => setTimeout(r, 400)); }
       const k = spec.stats.length;
       const listings = Array.from({ length: 10 }, (_, i) => listing(i, k));
       const med = Math.round(listings[4].priceBase);
-      return { queryId: 'q', total: 18 + (6 - k) * 37, hashes: Array.from({ length: 40 }, (_, i) => `h${i}`), listings, fromCache: false, budget: 5 - n,
+      return { queryId: 'q', total: 18 + (6 - k) * 37, hashes: Array.from({ length: 40 }, (_, i) => `h${i}`), listings, similar: similar || null, fromCache: false, budget: 5 - n,
         summary: { cheapest: { value: listings[0].priceBase, currency: 'exalted' }, median: { value: med, currency: 'exalted' } }, url: '#' };
     },
     async listings() { return { listings: [], url: '#' }; },
@@ -105,6 +116,11 @@
     if (view === 'history') { document.getElementById('tabHistory').click(); return; }
     if (view === 'stack') { window.__mockStack(); setTimeout(() => document.getElementById('exchangeBtn').click(), 50); return; }
     window.__mockItem();
+    if (view === 'similar' && q.get('step')) {
+      await new Promise((r) => setTimeout(r, 900));
+      [...document.querySelectorAll('.mod')].find((r) => /destreza|Dexterity/.test(r.textContent)).querySelector('input[type=checkbox]').click();
+      document.getElementById('search').click();
+    }
     if (view === 'compare') {
       await new Promise((r) => setTimeout(r, 400));
       const rows = [...document.querySelectorAll('.mod')];

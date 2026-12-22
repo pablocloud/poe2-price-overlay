@@ -1,5 +1,5 @@
 'use strict';
-/* global overlay, I18N, ICONS */
+/* global overlay, I18N, ICONS, POE */
 
 const $ = (id) => document.getElementById(id);
 const GROUPS = ['implicit', 'prefix', 'suffix', 'explicit', 'desecrated', 'fractured', 'crafted', 'enchant', 'rune', 'pseudo'];
@@ -16,7 +16,7 @@ let history = [];       // búsquedas hechas con este objeto
 let lastResult = null;  // última búsqueda
 let shownListings = []; // anuncios en pantalla
 let exchange = null;    // apilable: ofertas del mercado
-let searching = false;
+let searching = false;   // false | 'exact' | 'similar' (no hay ninguno igual y se buscan parecidos)
 let status = null;      // {key, params, message, isError, persist}
 let statusTimer = null;
 let tab = 'item';
@@ -191,6 +191,8 @@ function loadItem(data) {
 
   if (data.kind === 'stack') {
     state = null;
+    searching = false;
+    $('search').disabled = false;
     if (!sameItem) { exchange = null; setStatus(null); shownValues.clear(); }
     $('itemView').classList.add('hidden');
     $('stackView').classList.remove('hidden');
@@ -231,6 +233,8 @@ function loadItem(data) {
       ...data.pseudo.map((p) => ({ ...p, pseudo: true, type: 'pseudo', enabled: false, min: p.mins[minMode] ?? '', max: '' })),
     ],
   };
+  searching = false;
+  $('search').disabled = false;
   history = [];
   lastResult = null;
   shownListings = [];
@@ -263,11 +267,11 @@ function renderItemHead() {
   const rarity = item.rarity || 'normal';
   const card = $('itemGlyph').closest('.item-card');
   card.dataset.rarity = rarity;
-  $('itemGlyph').replaceChildren(icon(ICONS.glyphFor(item.category), 24));
+  $('itemGlyph').replaceChildren(icon(ICONS.glyphFor(item.category), 17));
   $('itemName').className = `item-name rarity-${rarity}`;
   // Nombre y base son nombres propios: se muestran como los copia el juego.
   $('itemName').textContent = item.name || item.typeLine || '';
-  $('itemRarity').textContent = tr(`rarity.${rarity}`);
+  card.title = [item.name || item.typeLine, tr(`rarity.${rarity}`)].filter(Boolean).join(' · ');
   const base = item.name ? item.baseType || item.typeLine : (item.baseType && item.baseType !== item.typeLine ? item.baseType : '');
   $('itemBase').textContent = base;
   $('itemBase').classList.toggle('hidden', !base);
@@ -334,14 +338,16 @@ function renderMods() {
   const box = $('mods');
   box.classList.toggle('with-max', showMax);
   const matched = state.rows.filter((r) => r.statId);
+  const seen = listingsPerStat();
   $('modsCount').textContent = matched.length ? `${matched.filter((r) => r.enabled).length}/${matched.length}` : '';
   box.replaceChildren();
   for (const group of GROUPS) {
     const rows = state.rows.filter((r) => groupOf(r) === group);
     if (!rows.length) continue;
     // Explícitos sin tipo cuando los demás sí lo tienen: el valor encaja como prefijo y como sufijo.
-    const title = group === 'explicit' && state.advanced ? tr('group.either') : tr(`group.${group}`);
-    box.append(el('div', { class: `group-title ${group}` }, el('i', { class: 'dot' }), title));
+    const either = group === 'explicit' && state.advanced;
+    const title = either ? tr('group.either') : tr(`group.${group}`);
+    const badge = either ? tr('badge.either') : tr(`badge.${group}`);
     for (const row of rows) {
       const ok = Boolean(row.statId);
       const toggle = () => { if (ok) { row.enabled = !row.enabled; renderMods(); } };
@@ -353,7 +359,12 @@ function renderMods() {
         type: 'checkbox', checked: row.enabled, disabled: !ok,
         onchange: (e) => { row.enabled = e.target.checked; renderMods(); },
       }),
+      el('span', { class: 'badge', title }, badge),
       el('div', { class: 'text', onclick: toggle }, highlight(row.text), tierChip(row)),
+      seen && seen.has(row.key) ? el('span', {
+        class: `seen ${seen.get(row.key) ? '' : 'none'}`,
+        title: tr('similar.count', { n: seen.get(row.key), of: shownListings.length }),
+      }, `${seen.get(row.key)}/${shownListings.length}`) : el('span'),
       el('label', { class: 'bound' }, el('span', {}, '≥'), el('input', {
         type: 'number', class: 'num', value: row.min, disabled: !ok, step: 'any', placeholder: tr('mods.min'),
         oninput: (e) => { row.min = e.target.value; },
@@ -366,10 +377,32 @@ function renderMods() {
   }
   if (!state.rows.length) box.append(el('p', { class: 'hint' }, tr('mods.none')));
   const calc = state.rows.filter((r) => r.tierCalculated);
-  if (calc.length) {
-    box.append(el('p', { class: 'hint tiers-hint' }, icon('info', 13),
-      el('span', {}, [tr('tiers.calc'), calc.some((r) => r.tierAmbiguous) ? tr('tiers.maybe') : null].filter(Boolean).join(' '))));
-  }
+  $('tiersInfo').classList.toggle('hidden', !calc.length);
+  $('tiersInfo').title = [tr('tiers.calc'), calc.some((r) => r.tierAmbiguous) ? tr('tiers.maybe') : null].filter(Boolean).join(' ');
+}
+
+// ---------- Objetos parecidos ----------
+const isSimilar = () => Boolean(lastResult && lastResult.similar && lastResult.similar.kind !== 'limited');
+const matchOf = (listing) => POE.query.matchStats(listing.mods, lastResult.used);
+
+// Con objetos parecidos: en cuántos de los anuncios mostrados aparece cada afijo buscado.
+function listingsPerStat() {
+  if (searching || !isSimilar() || !shownListings.length) return null;
+  const all = shownListings.map(matchOf);
+  return new Map(lastResult.used.map((u, i) => [u.key, all.filter((m) => m[i] === 'yes').length])
+    .filter((_, i) => all[0][i] !== null));
+}
+
+// Aviso de que los precios son de objetos parecidos, no iguales.
+function renderSimilar() {
+  const box = $('similar');
+  const s = !searching && lastResult && lastResult.similar;
+  box.classList.toggle('hidden', !s && searching !== 'similar');
+  if (searching === 'similar') { box.replaceChildren(icon('search', 14), el('span', {}, tr('similar.searching'))); return; }
+  if (!s) return;
+  const text = s.kind === 'relaxed' && !s.of ? tr('similar.relaxedAny') : tr(`similar.${s.kind}`, s);
+  box.title = s.of ? tr('similar.tip') : '';
+  box.replaceChildren(icon('info', 14), el('span', {}, text));
 }
 
 // Resumen de los filtros activos, visible con el panel plegado.
@@ -402,27 +435,27 @@ function renderPrice() {
   $('priceMin').replaceChildren(...big('min', last && last.cheapest));
   $('priceMed').replaceChildren(...big('med', last && last.median));
 
-  const liq = last && !searching ? liquidity(last.total) : null;
-  $('liquidity').className = `liq ${liq || ''}`;
-  $('liquidity').classList.toggle('hidden', !liq);
-  $('liquidity').replaceChildren(...(liq ? [el('i'), tr(`liq.${liq}`)] : []));
-
-  const info = [];
-  if (searching) info.push(tr('price.searching'));
-  else if (!last) info.push(tr('price.idle'));
-  else if (!last.total) info.push(tr('price.noResults'));
+  let main;
+  if (searching) main = tr('price.searching');
+  else if (!last) main = tr('price.idle');
+  else if (!last.total) main = tr('price.noResults');
   else {
-    info.push(tr('price.listings', { n: last.total >= 10000 ? '10000+' : last.total }), tr('price.basis'));
-    if (last.fromCache) info.push(tr('status.cached'));
+    const liq = liquidity(last.total);
+    main = el('span', { class: `liq ${liq}`, title: `${tr(`liq.${liq}`)} · ${tr('price.basis')}` }, el('i'),
+      tr('price.listings', { n: last.total >= 10000 ? '10000+' : last.total }));
   }
   const change = !searching && last && prev && last.median && prev.median && last.median.currency === prev.median.currency
     ? last.median.value - prev.median.value : null;
   $('priceInfo').replaceChildren(...[
-    el('div', {}, info.join(' · ')),
-    change ? el('div', { class: `delta ${change > 0 ? 'up' : 'down'}` },
-      tr('price.change', { delta: `${change > 0 ? '▲ +' : '▼ −'}${fmtNum(Math.abs(change))} ${currencyName(last.median.currency)}` })) : null,
+    el('div', {}, main),
+    change ? el('div', {
+      class: `delta ${change > 0 ? 'up' : 'down'}`,
+      title: tr('price.change', { delta: `${change > 0 ? '+' : '−'}${fmtNum(Math.abs(change))} ${currencyName(last.median.currency)}` }),
+    }, `${change > 0 ? '▲ +' : '▼ −'}${fmtNum(Math.abs(change))}`) : null,
+    !searching && last && last.fromCache ? el('div', { class: 'hint', title: tr('status.cached') }, tr('price.cached')) : null,
   ].filter(Boolean));
   renderChart(last);
+  renderSimilar();
 }
 
 // Reparto de precios de los anuncios mostrados: un punto por anuncio, con la mediana marcada.
@@ -444,8 +477,7 @@ function renderChart(last) {
     med.style.left = `${pos(last.median.value)}%`;
     track.append(med);
   }
-  box.replaceChildren(track, el('div', { class: 'scale' },
-    el('span', {}, coin(baseCurrency), fmtNum(min)), el('span', { class: 'mid' }, tr('chart.label')), el('span', {}, fmtNum(max))));
+  box.replaceChildren(track);
   box.classList.remove('hidden');
 }
 
@@ -513,28 +545,37 @@ function showBudget(n) {
 
 async function search() {
   if (!state || searching) return;
-  searching = true;
+  const mine = state; // si se copia otro objeto a mitad, este resultado se descarta
+  searching = 'exact';
   $('search').disabled = true;
   setStatus(null);
   renderPrice();
   renderResults();
   const snap = snapshot();
   try {
-    const result = await overlay.search(currentSpec());
-    lastResult = result;
+    const used = state.rows.filter((r) => r.enabled && r.statId).map((r) => ({ key: r.key, id: r.statId, min: r.min, max: r.max }));
+    const result = await overlay.search(currentSpec(), (phase) => {
+      if (state !== mine) return;
+      searching = phase;
+      renderPrice();
+    });
+    if (state !== mine) return;
+    lastResult = { ...result, used };
     shownListings = result.listings;
-    const used = state.rows.filter((r) => r.enabled && r.statId).map((r) => ({ key: r.key, min: r.min, max: r.max }));
-    history.push({ snap, used, total: result.total, fromCache: result.fromCache, ...result.summary });
+    history.push({ snap, used, similar: isSimilar() ? result.similar : null, total: result.total, fromCache: result.fromCache, ...result.summary });
     replay($('priceCard'), 'flash');
     showBudget(result.budget);
     renderCompare();
   } catch (err) {
-    setStatus({ message: errorText(err), isError: true });
+    if (state === mine) setStatus({ message: errorText(err), isError: true });
   } finally {
-    searching = false;
-    $('search').disabled = false;
-    renderPrice();
-    renderResults();
+    if (state === mine) {
+      searching = false;
+      $('search').disabled = false;
+      renderPrice();
+      renderMods();
+      renderResults();
+    }
   }
 }
 
@@ -554,31 +595,32 @@ function renderCompare() {
     const nowKeys = new Set(h.used.map((u) => u.key));
     const parts = [];
     if (prev) {
-      for (const u of h.used) if (!prevKeys.has(u.key)) parts.push(el('div', { class: 'diff-add' }, `+ ${short(textOf(u.key))}`));
-      for (const u of prev.used) if (!nowKeys.has(u.key)) parts.push(el('div', { class: 'diff-del' }, `− ${short(textOf(u.key))}`));
+      for (const u of h.used) if (!prevKeys.has(u.key)) parts.push(el('span', { class: 'diff-add' }, `+ ${short(textOf(u.key))}`));
+      for (const u of prev.used) if (!nowKeys.has(u.key)) parts.push(el('span', { class: 'diff-del' }, `− ${short(textOf(u.key))}`));
     }
-    if (!parts.length) parts.push(el('div', { class: 'hint' }, h.used.length ? tr('compare.mods', { n: h.used.length }) : tr('compare.none')));
+    if (!parts.length) parts.push(el('span', { class: 'hint' }, h.used.length ? tr('compare.mods', { n: h.used.length }) : tr('compare.none')));
+    if (h.similar) parts.unshift(el('span', { class: 'hint' }, tr('compare.atLeast', h.similar)));
     tbody.append(el('tr', {
       class: i === history.length - 1 ? 'current' : '',
-      title: tr('compare.hint'),
+      title: `${parts.map((p) => p.textContent).join('\n')}\n\n${tr('compare.hint')}`,
       onclick: () => restore(h.snap),
     },
-    el('td', {}, el('span', { class: 'rank' }, i + 1)), el('td', {}, parts), el('td', { class: 'num' }, h.total >= 10000 ? '10000+' : h.total),
+    el('td', {}, el('span', { class: 'rank' }, i + 1)), el('td', {}, el('div', { class: 'diffs' }, parts)), el('td', { class: 'num' }, h.total >= 10000 ? '10000+' : h.total),
     el('td', { class: 'num' }, fmt(h.cheapest)), el('td', { class: 'num strong' }, fmt(h.median))));
   });
+  const scroll = tbody.closest('.compare-scroll');
+  scroll.scrollTop = scroll.scrollHeight; // la última búsqueda, siempre a la vista
 }
 
-// Fila de anuncio u oferta: posición, precio, datos y barra de precio relativo.
-function listingRow({ rank, price, approx, meta, ratio, details }) {
-  const bar = el('div', { class: 'bar' }, el('i'));
-  bar.firstChild.style.width = `${Math.max(4, Math.round(ratio * 100))}%`;
+// Fila de anuncio u oferta: posición, precio y datos.
+function listingRow({ rank, price, approx, match, meta, details }) {
   const node = el('div', { class: `listing ${details ? 'expandable' : ''}`, onclick: details ? () => node.classList.toggle('open') : null },
     el('div', { class: 'top' },
       el('span', { class: 'rank' }, rank),
       el('span', { class: 'price' }, price, approx),
+      match || null,
       el('span', { class: 'meta' }, meta),
       details ? icon('chevron', 14, 'chev') : null),
-    bar,
     details ? el('div', { class: 'details' }, details) : null);
   node.style.animationDelay = `${Math.min(rank, 10) * 25}ms`;
   return node;
@@ -599,25 +641,32 @@ function renderResults() {
   const box = $('results');
   box.classList.toggle('stale', searching && shownListings.length > 0);
   if (searching && !shownListings.length) {
-    box.replaceChildren(...Array.from({ length: 4 }, () => el('div', { class: 'listing skeleton' }, el('i'), el('i'))));
-    $('resultsTitle').classList.remove('hidden');
-    $('resultsCount').textContent = '';
+    box.replaceChildren(...Array.from({ length: 6 }, () => el('div', { class: 'listing skeleton' }, el('i'), el('i'))));
     return;
   }
-  const max = Math.max(1, ...shownListings.map((l) => l.priceBase || 0));
+  const similar = isSimilar();
+  const texts = new Map(state.rows.map((r) => [r.key, r.text]));
+  // Afijos buscados que este anuncio no tiene, o que tiene fuera de los límites.
+  const lacking = (match) => match.flatMap((m, i) => (m === 'no' || m === 'low'
+    ? [el('li', { class: 'missing' }, `${tr(m === 'no' ? 'similar.missing' : 'similar.low')}: ${texts.get(lastResult.used[i].key)}`)] : []));
+  const matchChip = (match) => {
+    const known = match.filter((m) => m !== null);
+    if (!known.length) return null;
+    const n = known.filter((m) => m === 'yes').length;
+    return el('span', { class: 'match', title: tr('similar.match', { n, of: known.length }) }, `${n}/${known.length}`);
+  };
+  const matches = shownListings.map((l) => (similar ? matchOf(l) : []));
   box.replaceChildren(...shownListings.map((l, i) => listingRow({
     rank: i + 1,
     price: l.price ? moneyNode(l.price.amount, l.price.currency) : tr('listing.noPrice'),
     approx: l.price ? approxNode(l.priceBase, l.price.currency) : null,
     meta: [l.ilvl ? `iLvl ${l.ilvl}` : null, l.corrupted ? tr('item.corrupted') : null, timeAgo(l.indexed)].filter(Boolean).join(' · '),
-    ratio: l.priceBase ? l.priceBase / max : 0,
+    match: matchChip(matches[i]),
     details: [
       el('div', { class: 'seller' }, avatar(l.account), el('span', {}, [l.name ? `${l.name} — ${l.typeLine}` : l.typeLine, l.account].filter(Boolean).join(' · '))),
-      el('ul', {}, l.mods.map((m) => el('li', { class: m.type }, highlight(m.text), m.tier ? listingTierChip(m.tier) : null))),
+      el('ul', {}, l.mods.map((m) => el('li', { class: m.type }, highlight(m.text), m.tier ? listingTierChip(m.tier) : null)), lacking(matches[i])),
     ],
   })));
-  $('resultsTitle').classList.toggle('hidden', !shownListings.length);
-  $('resultsCount').textContent = lastResult ? `${shownListings.length} / ${lastResult.total >= 10000 ? '10000+' : lastResult.total}` : '';
   $('openWeb').classList.toggle('hidden', !lastResult);
   $('more').classList.toggle('hidden', !lastResult || shownListings.length >= lastResult.hashes.length);
 }
@@ -629,6 +678,7 @@ async function more() {
     const next = lastResult.hashes.slice(shownListings.length, shownListings.length + 10);
     const res = await overlay.listings({ queryId: lastResult.queryId, hashes: next });
     shownListings = shownListings.concat(res.listings);
+    renderMods();
     renderResults();
   } catch (err) {
     setStatus({ message: errorText(err), isError: true });
@@ -698,7 +748,6 @@ function renderOffers() {
   $('exchangeWeb').classList.toggle('hidden', !exchange);
   if (!exchange) { box.replaceChildren(); return; }
   if (!exchange.offers.length) { box.replaceChildren(el('p', { class: 'hint' }, tr('stack.noOffers'))); return; }
-  const max = Math.max(1, ...exchange.offers.map((o) => o.perBase || 0));
   box.replaceChildren(
     el('div', { class: 'section-head' }, el('h2', {}, icon('tag', 14), el('span', {}, tr('stack.offersTitle')))),
     el('div', { class: 'results' }, exchange.offers.map((o, i) => listingRow({
@@ -706,7 +755,6 @@ function renderOffers() {
       price: moneyNode(o.per, o.currency),
       approx: approxNode(o.perBase, o.currency),
       meta: [tr('stack.stock', { n: o.stock }), timeAgo(o.indexed)].join(' · '),
-      ratio: o.perBase ? o.perBase / max : 0,
       details: null,
     }))),
   );
@@ -725,6 +773,7 @@ async function loadHistory() {
         el('div', { class: 'hint' }, [
           e.base && e.base !== e.name ? e.base : e.category, e.time ? timeAgo(e.time) : null,
           e.listings != null ? tr('price.listings', { n: e.listings >= 10000 ? '10000+' : e.listings }) : null,
+          e.similar ? `≈ ${tr('similar.short')}` : null,
         ].filter(Boolean).join(' · '))),
       el('div', { class: 'hist-price' },
         e.median != null ? moneyNode(e.median, e.currency) : el('span', { class: 'hint' }, '—'),

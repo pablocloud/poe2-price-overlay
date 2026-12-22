@@ -124,9 +124,9 @@
 
     site(lang) { return SITES[lang] || SITES.en; }
 
-    async request(policy, lang, path, options = {}) {
+    async request(policy, lang, path, { maxWait = MAX_WAIT_MS, ...options } = {}) {
       const wait = this.limiter.waitFor(policy);
-      if (wait > MAX_WAIT_MS) throw new RateLimitError(Math.ceil(wait / 1000));
+      if (wait > maxWait) throw new RateLimitError(Math.ceil(wait / 1000));
       if (wait > 0) await sleep(wait);
       this.limiter.record(policy);
 
@@ -157,8 +157,9 @@
     filters(lang) { return this.request('data', lang, '/api/trade2/data/filters').then((b) => b.result); }
 
     // Se busca en la web del idioma del juego (los nombres de base van en ese idioma)...
-    search(lang, league, body) {
+    search(lang, league, body, { maxWait } = {}) {
       return this.request('search', lang, `/api/trade2/search/poe2/${encodeURIComponent(league)}`, {
+        maxWait,
         method: 'POST',
         body: JSON.stringify(body),
       });

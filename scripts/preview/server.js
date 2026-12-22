@@ -1,7 +1,7 @@
 'use strict';
 // npm run preview: sirve la interfaz con datos de ejemplo (scripts/preview/mock.js)
 // en http://127.0.0.1:5178/renderer/index.html, sin Tauri ni red.
-// Parámetros: ?view=empty|item|compare|stack  &lang=en|es  &settings=1
+// Parámetros: ?view=empty|item|similar|compare|stack  &lang=en|es  &settings=1
 const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
