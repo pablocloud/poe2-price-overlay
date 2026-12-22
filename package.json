@@ -1,6 +1,6 @@
 {
   "name": "poe2-price-overlay",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "description": "Overlay de precios para Path of Exile 2: copia un objeto con Ctrl+C y compara precios activando o quitando afijos.",
   "private": true,
   "scripts": {
