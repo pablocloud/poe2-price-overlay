@@ -71,18 +71,48 @@
     box.classList.toggle('low', n <= 1);
   }
 
-  // lang(): idioma actual; currencyName(id): nombre de una divisa; tr(clave, parámetros): texto.
-  function format({ lang, currencyName, tr }) {
+  const { convertWith } = window.POE.prices;
+
+  // lang(): idioma actual; currencyName(id): nombre de una divisa; tr(clave, parámetros): texto;
+  // currencies(): divisas elegidas en Ajustes, la principal primero.
+  function format({ lang, currencyName, tr, currencies }) {
     function fmtNum(value) {
       if (value == null || !Number.isFinite(Number(value))) return '—';
       const v = Number(value);
-      const digits = Math.abs(v) >= 100 ? 0 : Math.abs(v) >= 10 ? 1 : Math.abs(v) >= 1 ? 2 : 4;
-      return new Intl.NumberFormat(lang(), { maximumFractionDigits: digits }).format(v);
+      const abs = Math.abs(v);
+      const digits = abs >= 1 ? { maximumFractionDigits: abs >= 100 ? 0 : abs >= 10 ? 1 : 2 } : { maximumSignificantDigits: 2 };
+      return new Intl.NumberFormat(lang(), digits).format(v);
     }
     // Precio en línea: moneda, cantidad en negrita y divisa.
     function moneyNode(value, currency) {
       if (value == null) return el('span', { class: 'money' }, '—');
       return el('span', { class: 'money' }, coin(currency), el('b', {}, fmtNum(value)), ' ', el('span', { class: 'cur' }, currencyName(currency)));
+    }
+    const moneyText = (p) => `${fmtNum(p.value)} ${currencyName(p.currency)}`;
+
+    // rates: los valores de poe.ninja que acompañan a cada precio (PriceBook.rates).
+    // Un precio {value, currency} en la divisa principal, o tal cual si no se puede convertir.
+    function inMain(price, rates) {
+      const [main] = currencies();
+      const value = price ? convertWith(rates, price.value, price.currency, main) : null;
+      return value == null ? price : { value, currency: main };
+    }
+    // El mismo precio en las demás divisas elegidas.
+    function pricesIn(value, currency, rates) {
+      return currencies().filter((c) => c !== currency)
+        .map((c) => ({ value: convertWith(rates, value, currency, c), currency: c })).filter((p) => p.value != null);
+    }
+    // Debajo de un precio grande: una divisa por línea, o solo las monedas donde no caben los nombres.
+    function alsoNode(list) {
+      if (!list.length) return null;
+      return el('div', { class: `also ${list.length > 1 ? 'several' : ''}`, title: list.map((p) => `≈ ${moneyText(p)}`).join('\n') },
+        list.map((p) => moneyNode(p.value, p.currency)));
+    }
+    // Junto al precio de un anuncio: «≈ 57 Orbe exaltado», o «≈ 57 · 4,5» con sus monedas si son varias.
+    function approxNode(list) {
+      if (!list.length) return null;
+      if (list.length === 1) return el('span', { class: 'approx' }, tr('listing.approx', { value: fmtNum(list[0].value), currency: currencyName(list[0].currency) }));
+      return el('span', { class: 'approx several', title: list.map((p) => `≈ ${moneyText(p)}`).join('\n') }, '≈', list.map((p) => moneyNode(p.value, p.currency)));
     }
     function timeAgo(iso) {
       const mins = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
@@ -92,7 +122,7 @@
       if (hours < 48) return tr('time.h', { n: hours });
       return tr('time.d', { n: Math.round(hours / 24) });
     }
-    return { fmtNum, moneyNode, timeAgo };
+    return { fmtNum, moneyNode, moneyText, inMain, pricesIn, alsoNode, approxNode, timeAgo };
   }
 
   window.UI = { el, errorText, highlight, replay, picture, coin, tierClass, listingTierChip, avatar, renderBudget, format };

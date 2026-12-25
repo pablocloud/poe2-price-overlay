@@ -55,6 +55,10 @@
 .prices .stat:not(.first) .amount { color: var(--gold-hi); }
 .mk .value { flex-wrap: nowrap; }
 .mk .cur { font-size: 13.5px; white-space: nowrap; }
+.mk .also, .mk .also .cur { font-size: 13px; }
+.mk .approx .money, .mk .table .approx .money { color: inherit; font-size: inherit; }
+.mk .approx .money b { font-weight: 600; }
+.chip > .approx { margin-left: 7px; }
 .mk .price-info { margin: 0; font-size: 13.5px; text-align: left; }
 .summary.busy .amount { opacity: .4; }
 .summary-tools { display: flex; align-items: center; gap: 8px; flex: none; }

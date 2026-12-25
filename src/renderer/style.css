@@ -274,6 +274,15 @@ main { flex: 1; overflow-y: auto; padding: 6px 8px 8px; }
 .money { display: inline-flex; align-items: center; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .money b { font-weight: 700; }
 .money .cur { margin-left: .3em; font-size: inherit; opacity: .75; }
+/* El mismo precio en las otras divisas elegidas. Con varias solo caben las monedas (los nombres, al pasar el ratón) */
+.also { display: flex; flex-wrap: wrap; gap: 0 9px; color: var(--muted); font-size: 11.5px; line-height: 1.35; }
+.value .also { flex: 1 0 100%; }
+.also .money { color: inherit; font-size: inherit; }
+.also .money b { font-weight: 600; color: var(--text); }
+.also .coin, .approx .coin { width: 10px; height: 10px; margin-right: 4px; vertical-align: -1px; }
+.also.several .cur, .approx.several .cur { display: none; }
+.approx.several { display: inline-flex; align-items: center; gap: 7px; }
+.listing .approx .money b { font-weight: 600; }
 
 /* ---- Cabeceras de sección ---- */
 .section-head { display: flex; align-items: center; gap: 6px; margin: 6px 0 4px; }
@@ -427,8 +436,9 @@ h2 .ico { color: var(--gold); }
 .hist-name { font: 600 14px/1.25 var(--serif); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hist-main .hint { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hist-price { text-align: right; flex: none; }
-.hist-price .money { color: var(--gold-hi); font-size: 13.5px; }
-.hist-price .money b { font-weight: 800; }
+.hist-price > .money { color: var(--gold-hi); font-size: 13.5px; }
+.hist-price > .money b { font-weight: 800; }
+.hist-price .also { justify-content: flex-end; }
 .empty-small { display: grid; justify-items: center; gap: 8px; padding: 40px 10px; color: var(--muted); text-align: center; }
 .empty-small .ico { color: var(--faint); }
 .empty-small p { margin: 0; }
@@ -450,6 +460,12 @@ h2 .ico { color: var(--gold); }
 .group .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 3px 12px; min-height: 30px; font-size: 12.5px; }
 .group .row + .row { border-top: 1px solid var(--line); }
 .group .row select { min-width: 150px; max-width: 60%; }
+.picks { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 5px; }
+.picks .pick { padding: 3px 10px 3px 8px; border-radius: 999px; font-size: 11.5px; color: var(--muted); background: transparent; }
+.picks .pick:hover { color: var(--text); background: var(--surface-2); }
+.picks .pick .coin { opacity: .45; margin: 0; }
+.picks .pick.active { color: var(--gold-hi); background: rgba(232, 182, 90, .14); border-color: rgba(232, 182, 90, .42); }
+.picks .pick.active .coin { opacity: 1; }
 .group input[type=text] { margin: 0 12px 12px; }
 
 /* ---- Segunda pantalla: código QR en Ajustes ---- */
@@ -483,6 +499,12 @@ button.icon.update-pill:hover { color: #2b1a04; filter: brightness(1.06); }
 .update-notes { border-radius: var(--r); border: 1px solid var(--line); background: rgba(0, 0, 0, .2); max-height: 180px; overflow-y: auto; }
 .update-notes ul { margin: 0; padding: 0 14px 10px 28px; display: grid; gap: 4px; font-size: 12.5px; color: var(--text); }
 .update-notes li::marker { color: var(--gold); }
+.news { margin: 0; padding: 0; list-style: none; display: grid; gap: 12px; }
+.news li { display: grid; grid-template-columns: 30px 1fr; gap: 10px; align-items: start; }
+.news .news-ico { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 9px; color: var(--gold-hi); background: rgba(232, 182, 90, .1); border: 1px solid var(--line-2); }
+.news b { display: block; font-size: 13px; line-height: 1.35; color: var(--text); }
+.news span { color: var(--muted); font-size: 12px; line-height: 1.4; }
+.group .row .push { margin-left: auto; }
 .update-progress { display: grid; gap: 6px; }
 .update-progress .bar { height: 6px; border-radius: 999px; background: rgba(255, 255, 255, .08); overflow: hidden; }
 .update-progress .bar i { display: block; height: 100%; width: 0; border-radius: inherit; background: linear-gradient(90deg, var(--gold-deep), var(--gold-hi)); transition: width .2s ease-out; }
@@ -553,6 +575,9 @@ button.link:hover { color: var(--text); }
 .phone .price-card .label, .phone .eyebrow { font-size: 11px; }
 .phone .amount { font-size: 30px; }
 .phone .cur, .phone .price-info { font-size: 13.5px; }
+.phone .also { font-size: 13.5px; }
+.phone .price-card .also.several { flex-direction: column; } /* aquí no hay ratón: con sus nombres */
+.phone .price-card .also.several .cur { display: inline; white-space: nowrap; }
 .phone .chart { padding-top: 12px; }
 .phone .similar { font-size: 13.5px; padding: 8px 10px; }
 .phone .section-head { flex-wrap: wrap; margin: 12px 0 8px; }

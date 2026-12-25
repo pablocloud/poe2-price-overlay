@@ -23,6 +23,7 @@ let statTexts = new Map();     // id de atributo -> su entrada en statIndex (tex
 let currencyNames = {};
 let currencyImages = {};
 let baseCurrency = 'exalted';
+let extraCurrencies = [];     // otras divisas en las que se ven también los precios
 let league = '';
 let version = null;
 
@@ -41,7 +42,9 @@ let toastTimer = null;
 
 const tr = (key, params) => I18N.t(lang, key, params);
 const currencyName = (id) => currencyNames[id] || id;
-const { fmtNum, moneyNode, timeAgo } = UI.format({ lang: () => lang, currencyName, tr });
+const { fmtNum, moneyNode, moneyText, inMain, pricesIn, alsoNode, approxNode, timeAgo } = UI.format({
+  lang: () => lang, currencyName, tr, currencies: () => [baseCurrency, ...extraCurrencies],
+});
 const many = (n) => (n >= 10000 ? '10000+' : fmtNum(n));
 
 // ---------- Memoria del navegador ----------
@@ -130,6 +133,7 @@ async function loadData() {
   data = await market.data();
   lang = data.lang;
   baseCurrency = data.baseCurrency;
+  extraCurrencies = data.extraCurrencies || [];
   itemIndex = M.indexItems(data.items);
   statIndex = M.indexStats(data.stats);
   statTexts = new Map(statIndex.flatMap((s) => s.ids.map((id) => [id, s])));
@@ -472,9 +476,10 @@ async function more() {
   $('more').disabled = true;
   try {
     const at = result.listings.length;
-    const { listings } = await market.listings({ queryId: result.queryId, hashes: result.hashes.slice(at, at + PAGE) });
+    const { listings, rates } = await market.listings({ queryId: result.queryId, league: result.league, hashes: result.hashes.slice(at, at + PAGE) });
     if (mine !== run) return;
     result.listings = result.listings.concat(listings);
+    result.rates = { ...result.rates, ...rates };
     // Alguno se puede haber vendido: que el botón no se quede pidiendo los mismos.
     result.hashes = [...result.listings.map((l) => l.id), ...result.hashes.slice(at + PAGE)];
     renderResults(at);
@@ -487,19 +492,21 @@ async function more() {
   }
 }
 
-// Los mismos anuncios en otro idioma o con otra divisa de referencia: no gasta una búsqueda.
+// Los mismos anuncios en otro idioma: no gasta una búsqueda.
 async function refetch() {
   if (!result || !result.listings.length) return;
   const mine = run;
   try {
     const all = [];
+    let { rates } = result;
     for (let i = 0; i < Math.min(result.listings.length, 30); i += PAGE) {
       const ids = result.listings.slice(i, i + PAGE).map((l) => l.id);
-      all.push(...(await market.listings({ queryId: result.queryId, hashes: ids })).listings);
+      const got = await market.listings({ queryId: result.queryId, league: result.league, hashes: ids });
+      all.push(...got.listings);
+      rates = { ...rates, ...got.rates };
     }
     if (mine !== run) return;
-    result.listings = all;
-    if (result.sort === 'price:asc') result.summary = M.summarize(all, baseCurrency);
+    Object.assign(result, { listings: all, rates });
     renderAll();
   } catch (err) {
     toast(errorText(err), true);
@@ -536,8 +543,10 @@ function renderSubject() {
     el('div', { class: 'subject-text' }, el('div', { class: `subject-name ${s.unique ? 'rarity-unique' : ''}` }, s.text)));
 }
 
-const bigPrice = (label, p, cls = '') => el('div', { class: `stat ${cls}` }, el('div', { class: 'label' }, label),
-  el('div', { class: 'value' }, p ? [el('span', { class: 'amount' }, fmtNum(p.value)), el('span', { class: 'cur' }, coin(p.currency), currencyName(p.currency))] : el('span', { class: 'amount' }, '—')));
+// rates: para verlo también en las demás divisas elegidas.
+const bigPrice = (label, p, cls = '', rates = null) => el('div', { class: `stat ${cls}` }, el('div', { class: 'label' }, label),
+  el('div', { class: 'value' }, p ? [el('span', { class: 'amount' }, fmtNum(p.value)), el('span', { class: 'cur' }, coin(p.currency), currencyName(p.currency))] : el('span', { class: 'amount' }, '—')),
+  p ? alsoNode(pricesIn(p.value, p.currency, rates)) : null);
 
 function renderSummary() {
   renderSubject();
@@ -552,7 +561,7 @@ function renderSummary() {
   }
   const s = result && result.summary;
   box.replaceChildren(...(result && s && s.median
-    ? [bigPrice(tr('compare.cheapest'), s.cheapest, 'first'), bigPrice(tr('price.median'), s.median)] : []),
+    ? [bigPrice(tr('compare.cheapest'), inMain(s.cheapest, result.rates), 'first', result.rates), bigPrice(tr('price.median'), inMain(s.median, result.rates), '', result.rates)] : []),
   el('div', { class: 'price-info' }, info));
   $('openTrade').classList.toggle('hidden', !result);
   renderTitle();
@@ -561,7 +570,7 @@ function renderSummary() {
 function renderTitle() {
   const parts = [];
   if (view === 'search' && data) {
-    if (result && result.summary && result.summary.median) parts.push(`${fmtNum(result.summary.median.value)} ${currencyName(result.summary.median.currency)}`);
+    if (result && result.summary && result.summary.median) parts.push(moneyText(inMain(result.summary.median, result.rates)));
     if (copied || result) parts.push(copied && copied.item ? copied.item.name || copied.item.typeLine : subjectOf(form).text);
   }
   document.title = [...parts, `${tr('market.title')} PoE2`].join(' · ');
@@ -624,8 +633,7 @@ function listingCard(l, i) {
     ...l.flags.map((f) => chip(tr(`market.flag.${f}`))),
   ];
   const [kind, ...props] = l.props;
-  const approx = l.price && l.priceBase != null && l.price.currency !== baseCurrency
-    ? el('div', { class: 'approx' }, tr('listing.approx', { value: fmtNum(l.priceBase), currency: currencyName(baseCurrency) })) : null;
+  const approx = l.price ? approxNode(pricesIn(l.price.amount, l.price.currency, result.rates)) : null;
   const online = l.online === 'afk' ? 'afk' : l.online ? 'online' : 'offlineSeller';
   const card = el('article', { class: 'card', 'data-rarity': l.rarity },
     el('div', { class: 'card-item' },
@@ -802,11 +810,15 @@ function renderNinja() {
     box.replaceChildren(
       el('div', { class: 'glyph', 'data-rarity': 'currency' }, picture(item.image, icon('currency', 22))),
       el('div', { class: 'subject-text' }, el('div', { class: 'subject-name rarity-currency' }, item.name), el('div', { class: 'chips' }, item.stackSize ? chip(`×${item.stackSize}`) : null)),
-      ninja ? el('div', { class: 'prices' }, bigPrice(`${tr('market.ninja')} · ${tr('stack.unit')}`, { value: ninja.unit[baseCurrency], currency: baseCurrency }, 'first'),
-        item.stackSize > 1 && ninja.total != null ? bigPrice(`×${item.stackSize}`, { value: ninja.total, currency: baseCurrency }) : null)
+      ninja ? el('div', { class: 'prices' }, bigPrice(`${tr('market.ninja')} · ${tr('stack.unit')}`, { value: ninja.unit[baseCurrency], currency: baseCurrency }, 'first', ninja.rates),
+        item.stackSize > 1 && ninja.total != null ? bigPrice(`×${item.stackSize}`, { value: ninja.total, currency: baseCurrency }, '', ninja.rates) : null)
         : el('div', { class: 'hint' }, tr('stack.noNinja')));
   } else if (exchange.result && exchange.result.ninja.length) {
-    box.replaceChildren(el('span', { class: 'label' }, tr('market.ninja')), ...exchange.result.ninja.map((n) => el('span', { class: 'chip' }, currencyName(n.id), ' = ', moneyNode(n.value, baseCurrency))));
+    box.replaceChildren(el('span', { class: 'label' }, tr('market.ninja')), ...exchange.result.ninja.map((n) => {
+      const { rates } = exchange.result;
+      const p = inMain(n, rates);
+      return el('span', { class: 'chip' }, currencyName(n.id), ' = ', moneyNode(p.value, p.currency), approxNode(pricesIn(p.value, p.currency, rates).filter((x) => x.currency !== n.id)));
+    }));
   }
   box.classList.toggle('hidden', !stack && !(exchange.result && exchange.result.ninja.length));
 }
@@ -824,7 +836,7 @@ function renderOffers() {
   box.replaceChildren(el('div', { class: 'table-scroll' }, el('table', { class: 'table offers' },
     el('thead', {}, el('tr', {}, el('th', {}, tr('market.col.price')), el('th', {}, tr('market.col.trade')), el('th', { class: 'num' }, tr('market.col.stock')), el('th', {}, tr('market.col.seller')), el('th'))),
     el('tbody', {}, r.offers.map((o) => el('tr', {},
-      el('td', {}, moneyNode(o.per, o.currency), o.perBase != null && o.currency !== baseCurrency ? el('div', { class: 'approx' }, tr('listing.approx', { value: fmtNum(o.perBase), currency: currencyName(baseCurrency) })) : null),
+      el('td', {}, moneyNode(o.per, o.currency), el('div', {}, approxNode(pricesIn(o.per, o.currency, r.rates)))),
       el('td', {}, tr('market.trade', { pay: `${fmtNum(o.pay.amount)} ${currencyName(o.pay.id)}`, get: `${fmtNum(o.get.amount)} ${severalWanted || o.get.id !== exchange.want[0] ? currencyName(o.get.id) : currencyName(exchange.want[0])}` })),
       el('td', { class: 'num' }, fmtNum(o.stock)),
       el('td', {}, el('div', {}, o.account || ''), el('div', { class: 'hint' }, el('i', { class: `dot ${o.online === 'afk' ? 'afk' : o.online ? 'online' : 'offlineSeller'}` }), timeAgo(o.indexed))),
@@ -865,7 +877,7 @@ function remember(snapshot) {
     // Buscando un objeto concreto, todos los anuncios tienen la misma imagen.
     image: (copied && copied.item ? copied.item.image : snapshot.term && result.listings.length && result.listings[0].image) || null,
     detail: rows.slice(0, 4).map((r) => r.text),
-    total: result.total, median: result.summary && result.summary.median, similar: Boolean(result.similar && result.similar.kind === 'partial'),
+    total: result.total, median: result.summary && result.summary.median, rates: result.rates, similar: Boolean(result.similar && result.similar.kind === 'partial'),
   };
   recent = [entry, ...recent.filter((r) => r !== old)];
   // Las fijadas no cuentan para el límite.
@@ -874,6 +886,11 @@ function remember(snapshot) {
   renderRecentCount();
 }
 function renderRecentCount() { $('recentCount').textContent = recent.length || ''; }
+
+function recentPrice(r) {
+  const p = inMain(r.median, r.rates);
+  return p ? [moneyNode(p.value, p.currency), alsoNode(pricesIn(p.value, p.currency, r.rates))] : null;
+}
 
 function renderRecent() {
   $('clearRecent').classList.toggle('hidden', !recent.length);
@@ -887,7 +904,7 @@ function renderRecent() {
       el('span', { class: 'glyph' }, picture(r.image, icon(r.category ? ICONS.glyphFor(r.category) : 'search', 18))),
       el('span', { class: 'hist-main' }, el('span', { class: `hist-name rarity-${r.rarity}` }, r.name),
         el('span', { class: 'hint' }, [timeAgo(r.time), r.league, tr('price.listings', { n: many(r.total) }), r.similar ? `≈ ${tr('similar.short')}` : null, ...r.detail].filter(Boolean).join(' · '))),
-      el('span', { class: 'hist-price' }, r.median ? moneyNode(r.median.value, r.median.currency) : null)),
+      el('span', { class: 'hist-price' }, recentPrice(r))),
     el('button', { class: 'icon', title: tr('market.remove'), onclick: () => { recent = recent.filter((x) => x !== r); store.set('recent', recent); renderRecent(); renderRecentCount(); } }, icon('close', 14))))
     : [el('div', { class: 'blank' }, icon('clock', 26), el('p', {}, tr('market.recentEmpty')))]));
 }
@@ -905,10 +922,10 @@ function reopen(entry) {
 // ---------- Cambios en la app ----------
 async function onConfig(next) {
   if (!data) return;
-  const other = { lang: next.lang !== data.lang, league: next.league !== data.league, base: next.baseCurrency !== baseCurrency };
+  const other = { lang: next.lang !== data.lang, league: next.league !== data.league, base: next.baseCurrency !== baseCurrency, extra: String(next.extraCurrencies || []) !== String(extraCurrencies) };
   data.league = next.league;
   if (other.league) { league = next.league; $('league').value = league; }
-  if (other.base) baseCurrency = next.baseCurrency;
+  ({ baseCurrency, extraCurrencies = [] } = next);
   if (other.lang) {
     await loadData();
     indexStatics();
@@ -916,12 +933,12 @@ async function onConfig(next) {
     renderNotice();
     renderForm();
   }
-  if (other.lang || other.base) {
+  if (other.lang || other.base || other.extra) {
     renderAll();
     renderExchange();
     if (view === 'recent') renderRecent();
-    refetch();
   }
+  if (other.lang) refetch();
 }
 
 // ---------- Eventos ----------

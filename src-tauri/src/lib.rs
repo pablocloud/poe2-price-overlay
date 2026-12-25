@@ -432,6 +432,12 @@ fn hide_overlay(app: AppHandle) {
     hide_overlay_now(&app);
 }
 
+/// La enseña con el foco: el resumen de novedades al reabrirse tras actualizarse.
+#[tauri::command]
+fn open_overlay(app: AppHandle) {
+    show_overlay(&app, true);
+}
+
 #[tauri::command]
 fn quit_app(app: AppHandle) {
     app.exit(0);
@@ -629,6 +635,7 @@ pub fn run() {
             set_prefs,
             set_tray_labels,
             hide_overlay,
+            open_overlay,
             quit_app,
             remote_info,
             remote_start,

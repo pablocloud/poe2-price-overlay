@@ -1,5 +1,6 @@
 // Datos de ejemplo para la vista previa (npm run preview) y las capturas del README.
-// ?view=empty|item|similar|compare|stack|history|update  &lang=en|es  &settings=1|phone  &phone=1  &progress=0.42
+// ?view=empty|item|similar|compare|stack|history|update|news  &lang=en|es  &settings=1|phone  &phone=1  &progress=0.42
+// &base=divine (divisa principal)  &also=divine,chaos (en qué otras se ven los precios)
 (function () {
   const q = new URLSearchParams(location.search);
   const view = q.get('view') || 'item';
@@ -10,6 +11,8 @@
   const BOOTS_IMAGE = 'https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQXJtb3Vycy9Cb290cy9CYXNldHlwZXMvQm9vdHNJbnQwMyIsInciOjIsImgiOjIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/793e2fcccc/BootsInt03.png';
   const ALCH_IMAGE = 'https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lVcGdyYWRlVG9SYXJlIiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/9b80b44821/CurrencyUpgradeToRare.png';
   const names = { exalted: T('Orbe exaltado', 'Exalted Orb'), divine: T('Orbe divino', 'Divine Orb'), chaos: T('Orbe de caos', 'Chaos Orb') };
+  const money = { baseCurrency: q.get('base') || 'exalted', extraCurrencies: (q.get('also') ?? 'divine').split(',').filter(Boolean) };
+  const RATES = { divine: 1, exalted: 1 / 46, chaos: 0.33 };
   // Anillo copiado con Ctrl+C normal: tiers, prefijo/sufijo y rangos los calcula la app (src/tiers.js).
   const mods = window.POE.tiers.assignTiers([
     ['implicit', 'implicit.stat_3372524247', T('+25% a la resistencia al fuego', '+25% to Fire Resistance'), '+25% to Fire Resistance'],
@@ -32,7 +35,7 @@
     { key: 'p0', statId: 'pseudo.res', text: T('+103% de resistencia elemental total', '+103% total Elemental Resistance'), value: 103, mins: { pct: 92, tier: 92, exact: 103 } },
   ];
   const item = {
-    kind: 'item', id: 'x', lang: L, gameLang: 'en', currencyNames: names, baseCurrency: 'exalted', minMode: 'pct', autoSearch: true,
+    kind: 'item', id: 'x', lang: L, gameLang: 'en', currencyNames: names, ...money, minMode: 'pct', autoSearch: true,
     item: { itemClass: 'Rings', categoryLabel: T('Anillo', 'Ring'), rarity: 'rare', name: 'Viper Spiral', typeLine: 'Ruby Ring', baseType: 'Ruby Ring', category: 'accessory.ring', itemLevel: 81, quality: 0, sockets: 0, image: RING_IMAGE },
     mods, pseudo,
   };
@@ -93,6 +96,7 @@
       await new Promise(() => {});
     },
     openReleases() {},
+    async whatsNew() { return { version: '1.4.0', from: q.get('from') || '1.3.0', pending: view === 'news' }; }, async show() {},
     async search(spec, onProgress = () => {}) {
       await new Promise((r) => setTimeout(r, 250)); n++;
       // Con ?view=similar solo hay anuncios iguales si se quita la destreza.
@@ -103,18 +107,25 @@
       const listings = Array.from({ length: 10 }, (_, i) => listing(i, k));
       const med = Math.round(listings[4].priceBase);
       return { queryId: 'q', total: 18 + (6 - k) * 37, hashes: Array.from({ length: 40 }, (_, i) => `h${i}`), listings, similar: similar || null, fromCache: false, budget: 5 - n,
-        summary: { cheapest: { value: listings[0].priceBase, currency: 'exalted' }, median: { value: med, currency: 'exalted' } }, url: '#' };
+        summary: { cheapest: { value: listings[0].priceBase, currency: 'exalted' }, median: { value: med, currency: 'exalted' } }, rates: RATES, url: '#' };
     },
-    async listings() { return { listings: [], url: '#' }; },
+    async listings({ hashes }) { return { listings: hashes.map((h) => listing(Number(h.slice(1)) % 10, 5)), rates: RATES, url: '#' }; },
     async exchange() {
-      return { total: 6, url: '#', offers: [[0.08, 'chaos', 1.21, 812], [0.09, 'chaos', 1.36, 300], [1.25, 'exalted', 1.25, 120], [0.1, 'chaos', 1.51, 2400]].map(([per, currency, perBase, stock], i) => ({ per, currency, perBase, stock, account: people[i], indexed: new Date(Date.now() - i * 900e3).toISOString() })) };
+      return { total: 6, url: '#', rates: RATES, offers: [[0.08, 'chaos', 1.21, 812], [0.09, 'chaos', 1.36, 300], [1.25, 'exalted', 1.25, 120], [0.1, 'chaos', 1.51, 2400]].map(([per, currency, perBase, stock], i) => ({ per, currency, perBase, stock, account: people[i], indexed: new Date(Date.now() - i * 900e3).toISOString() })) };
     },
-    async getHistory() { return HISTORY; }, async clearHistory() { return []; }, async exportHistory() { return null; },
-    async getConfig() { return { version: '1.1.0', lang: L, league: 'Conquerors of Wraeclast', leagues: ['Conquerors of Wraeclast', 'HC Conquerors of Wraeclast', 'Standard', 'Hardcore'], baseCurrency: 'exalted', position: 'cursor', autoSearch: true, focusOnShow: false, restoreClipboard: true, autoUpdate: true, remote, phoneOnly: false, contact: '', hotkey: 'Alt+Shift+P', marketHotkey: 'Alt+Shift+Y', langs: [{ id: 'en', label: 'English' }, { id: 'es', label: 'Español' }], currencies: Object.entries(names).map(([id, label]) => ({ id, label })), budget: 5 }; },
-    async setConfig(p) { if ('remote' in p) remote = p.remote; return p; }, hide() {}, pin() {}, quit() {}, openUrl() {}, async openMarket() {},
+    async getHistory() { return HISTORY.map((e) => ({ ...e, rates: RATES })); }, async clearHistory() { return []; }, async exportHistory() { return null; },
+    async getConfig() { return { version: '1.4.0', lang: L, league: 'Conquerors of Wraeclast', leagues: ['Conquerors of Wraeclast', 'HC Conquerors of Wraeclast', 'Standard', 'Hardcore'], ...money, position: 'cursor', autoSearch: true, focusOnShow: false, restoreClipboard: true, autoUpdate: true, remote, phoneOnly: false, contact: '', hotkey: 'Alt+Shift+P', marketHotkey: 'Alt+Shift+Y', langs: [{ id: 'en', label: 'English' }, { id: 'es', label: 'Español' }], currencies: Object.entries(names).map(([id, label]) => ({ id, label })), budget: 5 }; },
+    async setConfig(p) {
+      if ('remote' in p) remote = p.remote;
+      if (p.baseCurrency && money.extraCurrencies.includes(p.baseCurrency)) money.extraCurrencies = [...money.extraCurrencies, money.baseCurrency];
+      for (const k of Object.keys(money)) if (p[k]) money[k] = p[k];
+      money.extraCurrencies = Object.keys(names).filter((c) => c !== money.baseCurrency && money.extraCurrencies.includes(c));
+      if (p.baseCurrency || p.extraCurrencies) handlers.forEach((h) => h({ ...item, ...money, relocalize: true }));
+      return { ...p, ...money };
+    }, hide() {}, pin() {}, quit() {}, openUrl() {}, async openMarket() {},
   };
-  const stack = { kind: 'stack', id: 's', lang: L, gameLang: 'en', currencyNames: names, baseCurrency: 'exalted',
-    item: { staticId: 'alch', name: T('Orbe de alquimia', 'Orb of Alchemy'), categoryLabel: T('Objetos monetarios apilables', 'Stackable Currency'), stackSize: 20, image: ALCH_IMAGE }, ninja: { unit: { exalted: 1.32, divine: 0.029, chaos: 0.087 }, total: 26.4 } };
+  const stack = { kind: 'stack', id: 's', lang: L, gameLang: 'en', currencyNames: names, ...money,
+    item: { staticId: 'alch', name: T('Orbe de alquimia', 'Orb of Alchemy'), categoryLabel: T('Objetos monetarios apilables', 'Stackable Currency'), stackSize: 20, image: ALCH_IMAGE }, ninja: { unit: { exalted: 1.32, divine: 0.029, chaos: 0.087 }, total: 26.4, rates: RATES } };
   window.__mockItem = () => handlers.forEach((h) => h(item));
   window.__mockStack = () => handlers.forEach((h) => h(stack));
   setTimeout(async () => {
@@ -126,7 +137,7 @@
       if (q.get('progress')) setTimeout(() => document.getElementById('updateInstall').click(), 50);
       return;
     }
-    if (view === 'empty') return;
+    if (view === 'empty' || view === 'news') return;
     if (view === 'history') { document.getElementById('tabHistory').click(); return; }
     if (view === 'stack') { window.__mockStack(); setTimeout(() => document.getElementById('exchangeBtn').click(), 50); return; }
     window.__mockItem();

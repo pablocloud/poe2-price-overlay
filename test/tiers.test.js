@@ -22,6 +22,22 @@ test('afijo de un solo stat: tier, prefijo, rango y suelo', () => {
   assert.ok(life.tierCount >= 8);
 });
 
+test('objetos de antes de un parche: también valen los rangos que tenían', () => {
+  // 1.0.1 subió el daño de los anillos y el daño de hechizos de los amuletos.
+  const FIRE = 'stat_3962278098';
+  const SPELL = 'stat_2974417149';
+  const ring = (n) => assignTiers([mod(`${n}% increased Fire Damage`, FIRE)], 'accessory.ring')[0];
+  const amulet = (n) => assignTiers([mod(`${n}% increased Spell Damage`, SPELL)], 'accessory.amulet')[0];
+  const options = (m) => m.tierOptions.map((o) => `T${o.tier} ${o.tierRange}${o.old ? ' antes' : ''}`);
+  assert.deepEqual(options(ring(20)), ['T4 19–23']); // el mismo tier antes y ahora: sin dudas
+  assert.equal(ring(20).tierAmbiguous, false);
+  assert.deepEqual(options(ring(9)), ['T6 8–12 antes']); // ya no puede salir
+  assert.deepEqual(options(amulet(27)), ['T4 24–28', 'T3 27–32 antes']);
+  assert.equal(amulet(27).tierAmbiguous, true);
+  assert.equal(amulet(27).affix, 'prefix');
+  assert.deepEqual(options(amulet(47)), ['T1 42–48']);
+});
+
 test('mismo valor como prefijo o sufijo: se dan las dos lecturas y no se decide el tipo', () => {
   // Anillo real: "11% increased Rarity of Items found" era S2; también encaja en el P3.
   const [rarity] = assignTiers([mod('11% increased Rarity of Items found', RARITY)], 'accessory.ring');

@@ -25,8 +25,8 @@
   // ---------- Lado del PC ----------
   // Lo único de la configuración que ve el móvil: ni el contacto, ni el código, ni las carpetas.
   function publicConfig(cfg) {
-    const { version, lang, league, baseCurrency, currencies, autoSearch, minMode, budget } = cfg;
-    return { version, lang, league, baseCurrency, currencies, autoSearch, minMode, budget, hotkey: '', langs: [], leagues: [] };
+    const { version, lang, league, baseCurrency, extraCurrencies, currencies, autoSearch, minMode, budget } = cfg;
+    return { version, lang, league, baseCurrency, extraCurrencies, currencies, autoSearch, minMode, budget, hotkey: '', langs: [], leagues: [] };
   }
 
   // Atiende una petición del móvil. Lo que no está aquí (ajustes, borrar, actualizar…) no se puede pedir.

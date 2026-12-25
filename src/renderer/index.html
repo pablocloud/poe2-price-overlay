@@ -173,6 +173,7 @@
           <label class="row"><span data-i18n="settings.language"></span> <select id="lang"></select></label>
           <label class="row"><span data-i18n="settings.league"></span> <select id="league"></select></label>
           <label class="row"><span data-i18n="settings.baseCurrency"></span> <select id="baseCurrency"></select></label>
+          <div class="row"><span data-i18n="settings.extraCurrencies"></span> <div id="extraCurrencies" class="picks"></div></div>
           <label class="row"><span data-i18n="settings.position"></span>
             <select id="position">
               <option value="cursor" data-i18n="position.cursor"></option>
@@ -204,7 +205,8 @@
         <div class="group">
           <div class="group-label" data-i18n="settings.updates"></div>
           <label class="row switch"><span data-i18n="settings.autoUpdate"></span> <input type="checkbox" id="autoUpdate"></label>
-          <div class="row"><span id="updateStatus" class="hint"></span> <button id="checkUpdate" class="ghost mini"><span data-i18n="settings.checkNow"></span></button></div>
+          <div class="row"><span id="updateStatus" class="hint"></span>
+            <button id="showNews" class="ghost mini push"><span data-i18n="news.show"></span></button> <button id="checkUpdate" class="ghost mini"><span data-i18n="settings.checkNow"></span></button></div>
         </div>
         <div class="group">
           <div class="group-label" data-i18n="settings.contact"></div>
@@ -216,6 +218,24 @@
     </div>
 
     <!-- Aviso de versión nueva -->
+    <!-- Novedades: sale una vez, al reabrirse la app después de actualizarse -->
+    <div id="newsSheet" class="sheet center hidden" role="dialog" aria-modal="true" aria-labelledby="newsTitle">
+      <div class="sheet-body update-card">
+        <div class="update-head">
+          <div class="update-ico" data-icon="spark" data-icon-size="22"></div>
+          <div>
+            <div id="newsTitle" class="sheet-title"></div>
+            <div id="newsVersion" class="hint"></div>
+          </div>
+        </div>
+        <ul id="newsList" class="news"></ul>
+        <div class="update-actions">
+          <button id="newsOk" class="primary"><span data-i18n="news.ok"></span></button>
+          <button id="newsAll" class="ghost" data-icon="external" data-icon-size="14"><span data-i18n="news.all"></span></button>
+        </div>
+      </div>
+    </div>
+
     <div id="updateSheet" class="sheet center hidden" role="dialog" aria-modal="true" aria-labelledby="updateTitle">
       <div class="sheet-body update-card">
         <div class="update-head">
@@ -268,6 +288,7 @@
   <script src="../tiers.js"></script>
   <script src="../remote.js"></script>
   <script src="../market.js"></script>
+  <script src="../changelog.js"></script>
   <!-- Lógica de la app: backend.js en el PC (habla con la parte en Rust), phone.js en el móvil (habla con el PC) -->
   <script src="backend.js"></script>
   <script src="phone.js"></script>

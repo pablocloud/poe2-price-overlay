@@ -3,7 +3,8 @@
 #   1. compila la versión siguiente (X.Y.Z+1) firmada, como hace el workflow de Release;
 #   2. compila la versión actual, que busca actualizaciones en un servidor local;
 #   3. sirve latest.json y el .app.tar.gz, y abre la versión actual en modo prueba
-#      (POE2_OVERLAY_SMOKE=update): debe ver el aviso, instalar, reiniciarse y arrancar ya con la nueva.
+#      (POE2_OVERLAY_SMOKE=update): debe ver el aviso, instalar, reiniciarse, arrancar ya con la nueva y
+#      enseñar el resumen de novedades.
 # La app de prueba va en una carpeta temporal: no toca la que tengas en Aplicaciones.
 # Firma con TAURI_SIGNING_PRIVATE_KEY (ruta o contenido); por defecto ~/.tauri/poe2-price-overlay.key.
 set -euo pipefail
@@ -13,7 +14,8 @@ cd "$(dirname "$0")/.."
 export TAURI_SIGNING_PRIVATE_KEY=${TAURI_SIGNING_PRIVATE_KEY:-$HOME/.tauri/poe2-price-overlay.key}
 export TAURI_SIGNING_PRIVATE_KEY_PASSWORD=${TAURI_SIGNING_PRIVATE_KEY_PASSWORD:-}
 PORT=${PORT:-5179}
-WORK=$(mktemp -d "${TMPDIR:-/tmp}/poe2-update-test.XXXXXX")
+# Ruta real: en macOS /var es un enlace y el actualizador no trabaja con la app detrás de uno.
+WORK=$(cd "$(mktemp -d "${TMPDIR:-/tmp}/poe2-update-test.XXXXXX")" && pwd -P)
 CUR=$(node -p "require('./src-tauri/tauri.conf.json').version")
 NEXT=$(node -p "process.argv[1].split('.').map(Number).map((n, i) => i === 2 ? n + 1 : n).join('.')" "$CUR")
 BUNDLE=src-tauri/target/release/bundle/macos
@@ -27,7 +29,10 @@ node -e '
   fs.writeFileSync(`${work}/old.json`, JSON.stringify(local));
   fs.writeFileSync(`${work}/new.json`, JSON.stringify({ ...local, bundle: { createUpdaterArtifacts: true } }));
 ' "$PORT" "$WORK"
-node -e 'const f=process.argv[1]; const c=JSON.parse(require("fs").readFileSync(f)); c.version=process.argv[2]; require("fs").writeFileSync(f, JSON.stringify(c))' "$WORK/new.json" "$NEXT"
+# La versión siguiente lleva sus propias novedades: debe enseñarlas al reabrirse.
+cp -R src "$WORK/src"
+sed -i '' "s/version: '$CUR'/version: '$NEXT'/" "$WORK/src/changelog.js"
+node -e 'const f=process.argv[1]; const c=JSON.parse(require("fs").readFileSync(f)); c.version=process.argv[2]; c.build={frontendDist:process.argv[3]}; require("fs").writeFileSync(f, JSON.stringify(c))' "$WORK/new.json" "$NEXT" "$WORK/src"
 
 echo "1/4 Compilando la versión $NEXT firmada"
 npx tauri build --bundles app --config "$WORK/new.json" >"$WORK/build-new.log" 2>&1 || { tail -20 "$WORK/build-new.log"; exit 1; }
@@ -60,7 +65,7 @@ echo "Descargas servidas: $(grep -c 'GET /' "$WORK/server.log" || true)"
 
 INSTALLED=$(/usr/libexec/PlistBuddy -c "Print CFBundleShortVersionString" "$WORK/old/$APP/Contents/Info.plist")
 echo "Versión de la app tras la prueba: $INSTALLED (carpeta: $WORK)"
-if [ "$INSTALLED" = "$NEXT" ] && grep -q "versión $NEXT: sin versiones nuevas" "$LOG" && grep -q "Todo correcto" "$LOG"; then
+if [ "$INSTALLED" = "$NEXT" ] && grep -q "✔ versión $NEXT: resumen de novedades" "$LOG" && grep -q "versión $NEXT: sin versiones nuevas" "$LOG" && grep -q "Todo correcto" "$LOG"; then
   echo "Actualización correcta: $CUR → $NEXT"
 else
   echo "La actualización no ha funcionado"; exit 1

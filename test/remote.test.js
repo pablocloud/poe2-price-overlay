@@ -13,8 +13,9 @@ test('el código es largo, distinto cada vez y vale para el servidor', () => {
 });
 
 test('el móvil no recibe el contacto ni el código', () => {
-  const cfg = publicConfig({ lang: 'es', league: 'L', baseCurrency: 'exalted', contact: 'yo@example.com', remoteCode: 'secreto', bounds: {} });
+  const cfg = publicConfig({ lang: 'es', league: 'L', baseCurrency: 'exalted', extraCurrencies: ['divine'], contact: 'yo@example.com', remoteCode: 'secreto', bounds: {} });
   assert.equal(cfg.lang, 'es');
+  assert.deepEqual(cfg.extraCurrencies, ['divine']);
   assert.ok(!/example|secreto|bounds/.test(JSON.stringify(cfg)));
 });
 

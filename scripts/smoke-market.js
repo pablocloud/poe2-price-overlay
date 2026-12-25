@@ -78,6 +78,7 @@ async function web(address) {
   const search = (f, extra = {}) => client.callWithProgress('marketSearch', { body: M.toBody(f), league: data.league, lang: M.siteLang(f, data.lang), ...extra });
   const [one, two] = await Promise.all([search(form, { similar: true, itemId: items[0].id }), search(form)]);
   const l = one.listings[0];
+  check('valores para ver los precios en varias divisas', ['exalted', 'divine', 'chaos'].every((c) => one.rates[c] > 0), JSON.stringify(one.rates));
   check('busca el objeto copiado', one.total > 0 && one.listings.length > 0 && one.summary.median.value > 0,
     `${one.total} anuncios, desde ${one.summary.cheapest.value}, mediana ${one.summary.median.value} ${one.summary.median.currency}`);
   check('dos búsquedas iguales a la vez se envían una vez', one.queryId === two.queryId);
@@ -109,7 +110,7 @@ async function web(address) {
 
   const swap = await client.call('marketExchange', { want: ['divine'], have: ['exalted', 'no-existe'], minimum: 2, league: data.league });
   check('cambio de divisas', swap.offers.length > 0 && swap.offers.every((o) => o.get.id === 'divine' && o.pay.id === 'exalted' && o.stock >= 2) && swap.ninja[0].value > 0,
-    swap.offers[0] && `${swap.offers[0].pay.amount} por ${swap.offers[0].get.amount}, en poe.ninja ${swap.ninja[0].value} · ${swap.offers[0].whisper}`);
+    swap.offers[0] && `${swap.offers[0].pay.amount} por ${swap.offers[0].get.amount}, en poe.ninja ${Math.round(swap.ninja[0].value)} · ${swap.offers[0].whisper}`);
   const refused = await client.call('marketExchange', { want: [], have: ['x'] }).then(() => false, (err) => err.message);
   check('un cambio vacío se explica', /^Elige lo que quieres/.test(refused), refused);
 

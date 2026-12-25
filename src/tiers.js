@@ -41,6 +41,7 @@
       tierRange: ranges.map(([a, b]) => (a === b ? `${a}` : `${a}–${b}`)).join(' / '),
       tierMin: floorOf(ranges),
       hybrid: family.s.length > 1,
+      old: Boolean(family.o), // rangos de antes de un parche: los objetos antiguos los conservan
     };
   }
 
@@ -82,7 +83,7 @@
   }
 
   const sameReading = (a, b) => a.tier === b.tier && a.affix === b.affix && a.hybrid === b.hybrid;
-  const publicReading = ({ tier, tierCount, affix, hybrid, tierRange, modLevel, merged }) => ({ tier, tierCount, affix, hybrid, tierRange, modLevel, merged: Boolean(merged) });
+  const publicReading = ({ tier, tierCount, affix, hybrid, old, tierRange, modLevel, merged }) => ({ tier, tierCount, affix, hybrid, old, tierRange, modLevel, merged: Boolean(merged) });
 
   // Añade a cada modificador sin datos de Ctrl+Alt+C: tier, tierCount, tierRange, modLevel,
   // tierMin y affix. Si el valor admite varias lecturas (p. ej. "+73 a la evasión" puede ser
@@ -106,7 +107,7 @@
         continue;
       }
       const opts = raw.filter((o, i) => raw.findIndex((p) => sameReading(o, p)) === i)
-        .sort((a, b) => (Number(b.hybrid) - Number(a.hybrid)) || (a.tier - b.tier));
+        .sort((a, b) => (Number(b.hybrid) - Number(a.hybrid)) || (Number(a.old) - Number(b.old)) || (a.tier - b.tier));
       if (!opts.length) continue;
       const main = opts[0];
       const ambiguous = opts.length > 1;

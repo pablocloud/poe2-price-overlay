@@ -18,6 +18,7 @@
   const { buildQuery, buildExchangeQuery, findSimilar, findPartial, categoryFor, resolveBaseType, defaultMin } = POE.query;
   const { TradeClient } = POE.trade;
   const { PriceBook, roundPrice } = POE.prices;
+  const { compareVersions, isPending } = POE.changelog;
   const { History, toCSV } = POE.history;
   const { ImageBook, imageUrl } = POE.images;
   const { assignTiers } = POE.tiers;
@@ -27,7 +28,7 @@
 
   const TOGGLE_HOTKEY = 'Alt+Shift+P';
   const MARKET_HOTKEY = 'Alt+Shift+Y';
-  const DATA_TTL_MS = 24 * 60 * 60 * 1000;
+  const DATA_TTL_MS = 6 * 60 * 60 * 1000; // objetos, atributos y filtros: cambian con los parches
   const SEARCH_CACHE_MS = 3 * 60 * 1000;
   const SIMILAR_MAX_WAIT = 11 * 1000; // al buscar parecidos se espera a que pase la ventana corta de GGG (10 s)
   const BASE_CURRENCIES = ['exalted', 'divine', 'chaos'];
@@ -72,9 +73,11 @@
     position: 'cursor',       // 'cursor' | 'fixed' (última posición donde la dejaste)
     bounds: null,
     minMode: 'pct',           // 'pct' | 'tier' | 'exact'
-    baseCurrency: 'exalted',
+    baseCurrency: 'exalted',  // divisa principal de los precios
+    extraCurrencies: [],      // otras divisas en las que se ven también
     autoUpdate: true,         // buscar versiones nuevas al abrir la app y cada 6 horas
     skipVersion: null,        // versión que pediste omitir en el aviso
+    seenVersion: null,        // última versión de la que ya has visto las novedades
     remote: false,            // segunda pantalla: ver los objetos en el móvil por la red local
     remoteCode: null,         // código secreto de la dirección que abre el móvil
     remotePort: POE.remote.DEFAULT_PORT,
@@ -85,9 +88,16 @@
 
   async function loadConfig() {
     config.lang = normalizeLang(navigator.language); // por defecto, el idioma del sistema
-    try { config = { ...config, ...JSON.parse((await readFile('config.json')) || '{}') }; } catch { /* primera vez */ }
+    const saved = await readFile('config.json');
+    if (saved === null) config.seenVersion = info.version; // recién instalada: no hay novedades que contar
+    try { config = { ...config, ...JSON.parse(saved || '{}') }; } catch { /* dañada: se empieza de cero */ }
     config.lang = normalizeLang(config.lang);
+    checkCurrencies();
+  }
+  function checkCurrencies() {
     if (!BASE_CURRENCIES.includes(config.baseCurrency)) config.baseCurrency = DEFAULTS.baseCurrency;
+    const extra = Array.isArray(config.extraCurrencies) ? config.extraCurrencies : [];
+    config.extraCurrencies = BASE_CURRENCIES.filter((c) => c !== config.baseCurrency && extra.includes(c));
   }
   function saveConfig() {
     return writeFile('config.json', JSON.stringify(config, null, 2));
@@ -210,7 +220,7 @@
     await syncRemote();
   }
 
-  // ---------- Datos de la API por idioma (con caché en disco de 24 h) ----------
+  // ---------- Datos de la API por idioma (con caché en disco) ----------
   async function cached(lang, name, loader) {
     const file = `cache-${lang}-${name}.json`;
     if ((await fileAge(file)) < DATA_TTL_MS) {
@@ -221,47 +231,55 @@
     return result;
   }
 
-  const langData = new Map(); // idioma -> Promise<datos>
-  function dataFor(lang) {
-    if (!langData.has(lang)) {
-      const promise = (async () => {
-        const [stats, items, statics, filters] = await Promise.all([
-          cached(lang, 'stats', () => client.stats(lang)),
-          cached(lang, 'items', () => client.items(lang)),
-          cached(lang, 'static', () => client.static(lang)),
-          cached(lang, 'filters', () => client.filters(lang)),
-        ]);
-        const staticNames = {};          // id -> nombre (divisas, runas, esencias...)
-        const staticImages = {};         // id -> imagen
-        const staticByName = new Map();  // nombre en minúsculas -> id
-        for (const group of statics) {
-          for (const e of group.entries) {
-            if (!e.id || !e.text) continue;
-            staticNames[e.id] = e.text;
-            staticImages[e.id] = imageUrl(e.image);
-            staticByName.set(e.text.toLowerCase(), e.id);
-          }
-        }
-        const categoryNames = {};
-        for (const group of filters) {
-          for (const f of group.filters || []) {
-            if (f.id === 'category') for (const o of f.option.options) if (o.id) categoryNames[o.id] = o.text;
-          }
-        }
-        return {
-          raw: { stats, items, statics, filters }, // para la web de mercado
-          statIndex: new StatIndex(stats),
-          baseTypes: [...new Set(items.flatMap((g) => g.entries.map((e) => e.type)))],
-          staticNames,
-          staticImages,
-          staticByName,
-          categoryNames,
-        };
-      })();
-      promise.catch(() => langData.delete(lang)); // reintentar la próxima vez
-      langData.set(lang, promise);
+  async function loadData(lang) {
+    const [stats, items, statics, filters] = await Promise.all([
+      cached(lang, 'stats', () => client.stats(lang)),
+      cached(lang, 'items', () => client.items(lang)),
+      cached(lang, 'static', () => client.static(lang)),
+      cached(lang, 'filters', () => client.filters(lang)),
+    ]);
+    const staticNames = {};          // id -> nombre (divisas, runas, esencias...)
+    const staticImages = {};         // id -> imagen
+    const staticByName = new Map();  // nombre en minúsculas -> id
+    for (const group of statics) {
+      for (const e of group.entries) {
+        if (!e.id || !e.text) continue;
+        staticNames[e.id] = e.text;
+        staticImages[e.id] = imageUrl(e.image);
+        staticByName.set(e.text.toLowerCase(), e.id);
+      }
     }
-    return langData.get(lang);
+    const categoryNames = {};
+    for (const group of filters) {
+      for (const f of group.filters || []) {
+        if (f.id === 'category') for (const o of f.option.options) if (o.id) categoryNames[o.id] = o.text;
+      }
+    }
+    return {
+      raw: { stats, items, statics, filters }, // para la web de mercado
+      statIndex: new StatIndex(stats),
+      baseTypes: [...new Set(items.flatMap((g) => g.entries.map((e) => e.type)))],
+      staticNames,
+      staticImages,
+      staticByName,
+      categoryNames,
+    };
+  }
+
+  // Si la app sigue abierta cuando caducan, se usan los que hay mientras se descargan los nuevos.
+  const langData = new Map(); // idioma -> {time, promise}
+  function dataFor(lang) {
+    const kept = langData.get(lang);
+    if (kept && Date.now() - kept.time < DATA_TTL_MS) return kept.promise;
+    const entry = { time: Date.now(), promise: loadData(lang) };
+    if (!kept) {
+      langData.set(lang, entry);
+      entry.promise.catch(() => langData.delete(lang)); // reintentar la próxima vez
+      return entry.promise;
+    }
+    kept.time = entry.time; // que no se pidan dos veces
+    entry.promise.then(() => langData.set(lang, entry), () => { kept.time = 0; });
+    return kept.promise;
   }
 
   async function ensureLeagues() {
@@ -276,13 +294,19 @@
   }
 
   // Precios de poe.ninja: si fallan, la app sigue funcionando sin conversión.
-  async function ensurePrices(all = false) {
-    try { await prices.ensure(config.league, all); return true; } catch { return false; }
+  async function ensurePrices(all = false, league = config.league) {
+    try { await prices.ensure(league, all); return true; } catch { return false; }
   }
 
-  function toBase(amount, currency) {
-    return roundPrice(prices.convert(config.league, amount, currency, config.baseCurrency));
+  // Sin redondear: la interfaz redondea al mostrarlo, y así se puede volver a convertir a otra divisa.
+  function toBase(amount, currency, league = config.league) {
+    return prices.convert(league, amount, currency, config.baseCurrency);
   }
+
+  // Valores para que la interfaz pase los precios a las divisas elegidas. also: otras divisas que
+  // salen en los anuncios u ofertas que se envían.
+  const ratesFor = (league = config.league, also = []) => prices.rates(league, [...new Set([...BASE_CURRENCIES, ...also])]);
+  const priceCurrencies = (listings) => listings.filter((l) => l.price).map((l) => l.price.currency);
 
   // ---------- Objeto copiado ----------
   let itemCounter = 0;
@@ -326,6 +350,7 @@
         gameLang: parsed.lang,
         currencyNames: ud.staticNames,
         baseCurrency: config.baseCurrency,
+        extraCurrencies: config.extraCurrencies,
         minMode: config.minMode,
         autoSearch: config.autoSearch,
         time: Date.now(),
@@ -413,6 +438,7 @@
       gameLang: parsed.lang,
       currencyNames: ud.staticNames,
       baseCurrency: config.baseCurrency,
+      extraCurrencies: config.extraCurrencies,
       autoSearch: config.autoSearch,
       time: Date.now(),
       item: {
@@ -422,7 +448,7 @@
         stackSize: parsed.stackSize,
         image: ud.staticImages[staticId],
       },
-      ninja: divine != null ? { unit, total } : null,
+      ninja: divine != null ? { unit, total, rates: ratesFor() } : null,
     };
     if (!relocalize) {
       await history.upsert(id, {
@@ -439,6 +465,7 @@
         cheapest: unit[config.baseCurrency] ?? null,
         median: unit[config.baseCurrency] ?? null,
         currency: config.baseCurrency,
+        rates: ratesFor(),
         source: 'poe.ninja',
       });
     }
@@ -452,13 +479,13 @@
     return { type, text, statId: m.hash ? m.hash.replace(/^stat\./, '') : null, value: modValue(text) };
   }
 
-  function simplifyListing(entry, statIndex, full = false) {
+  function simplifyListing(entry, statIndex, { full, league }) {
     const { listing, item } = entry;
     const price = listing.price || null;
     return {
       id: entry.id,
       price: price && { amount: price.amount, currency: price.currency },
-      priceBase: price ? toBase(price.amount, price.currency) : null,
+      priceBase: price ? toBase(price.amount, price.currency, league) : null,
       indexed: listing.indexed,
       account: listing.account && listing.account.name,
       name: item.name,
@@ -512,7 +539,8 @@
   const listingCache = new Map();
   const searchCache = new Map();
 
-  async function fetchAll(hashes, queryId, full = false) {
+  // full: con los datos que añade la web de mercado. league: la de los tipos de cambio.
+  async function fetchAll(hashes, queryId, { full = false, league = config.league } = {}) {
     const missing = hashes.filter((h) => !listingCache.has(`${config.lang}:${h}`));
     for (let i = 0; i < missing.length; i += 10) {
       const got = await client.fetchListings(config.lang, missing.slice(i, i + 10), queryId);
@@ -521,7 +549,7 @@
     }
     if (listingCache.size > 2000) listingCache.clear();
     const { statIndex } = await dataFor(config.lang);
-    return hashes.map((h) => listingCache.get(`${config.lang}:${h}`)).filter(Boolean).map((e) => simplifyListing(e, statIndex, full));
+    return hashes.map((h) => listingCache.get(`${config.lang}:${h}`)).filter(Boolean).map((e) => simplifyListing(e, statIndex, { full, league }));
   }
 
   const budget = () => client.limiter.budget('search');
@@ -587,6 +615,7 @@
       cheapest: summary.cheapest && summary.cheapest.value,
       median: summary.median && summary.median.value,
       currency: summary.median && summary.median.currency,
+      rates: ratesFor(league),
       modsUsed,
       similar,
       source: 'trade',
@@ -643,8 +672,8 @@
           similar = { kind: 'limited', seconds: err.params.seconds };
         }
       }
-      await ensurePrices();
-      const listings = res.result.length ? await fetchAll(res.result.slice(0, 10), res.id) : [];
+      await ensurePrices(false, league);
+      const listings = res.result.length ? await fetchAll(res.result.slice(0, 10), res.id, { league }) : [];
       const summary = summarize(listings, config.baseCurrency);
       const approximate = Boolean(similar && similar.kind !== 'limited');
       await recordSearch(target.id, { league, total: res.total, summary, modsUsed: approximate ? similar.need : spec.stats.length, similar: approximate });
@@ -655,6 +684,7 @@
         hashes: res.result,
         listings,
         summary,
+        rates: ratesFor(league, priceCurrencies(listings)),
         similar,
         fromCache,
         budget: budget(),
@@ -669,7 +699,8 @@
   async function listings({ queryId, hashes }) {
     try {
       await ensurePrices();
-      return { listings: await fetchAll(hashes, queryId), url: client.webUrl(config.lang, config.league, queryId) };
+      const found = await fetchAll(hashes, queryId);
+      return { listings: found, rates: ratesFor(config.league, priceCurrencies(found)), url: client.webUrl(config.lang, config.league, queryId) };
     } catch (err) {
       throw localizedError(err);
     }
@@ -685,6 +716,7 @@
         league: config.league,
         leagues,
         baseCurrency: config.baseCurrency,
+        extraCurrencies: config.extraCurrencies,
         currencies: BASE_CURRENCIES,
         filters: raw.filters,
         items: raw.items,
@@ -732,8 +764,8 @@
           similar = { kind: 'limited', seconds: err.params.seconds };
         }
       }
-      await ensurePrices();
-      const found = res.result.length ? await fetchAll(res.result.slice(0, 10), res.id, true) : [];
+      await ensurePrices(false, league);
+      const found = res.result.length ? await fetchAll(res.result.slice(0, 10), res.id, { full: true, league }) : [];
       // Solo ordenando por precio los primeros anuncios son los más baratos.
       const summary = clean.sort.price === 'asc' ? summarize(found, config.baseCurrency) : { cheapest: null, median: null };
       if (summary.median && currentItem && currentItem.kind === 'item' && currentItem.id === itemId) {
@@ -742,7 +774,7 @@
       }
       if (currentItem && currentItem.kind === 'item' && currentItem.id === itemId) showImage(currentItem);
       return {
-        queryId: res.id, league, total: res.total, hashes: res.result, listings: found, summary, similar, fromCache,
+        queryId: res.id, league, total: res.total, hashes: res.result, listings: found, summary, rates: ratesFor(league, priceCurrencies(found)), similar, fromCache,
         budget: budget(), url: client.webUrl(config.lang, league, res.id),
       };
     } catch (err) {
@@ -750,11 +782,13 @@
     }
   }
 
-  async function marketListings({ queryId, hashes }) {
+  async function marketListings({ queryId, hashes, league: wanted }) {
     try {
+      const league = marketLeague(wanted);
       const ids = (Array.isArray(hashes) ? hashes : []).filter((h) => /^[0-9a-f]{64}$/.test(h)).slice(0, 10);
-      await ensurePrices();
-      return { listings: ids.length ? await fetchAll(ids, String(queryId), true) : [] };
+      await ensurePrices(false, league);
+      const found = ids.length ? await fetchAll(ids, String(queryId), { full: true, league }) : [];
+      return { listings: found, rates: ratesFor(league, priceCurrencies(found)) };
     } catch (err) {
       throw localizedError(err);
     }
@@ -769,14 +803,14 @@
       const known = (list) => (Array.isArray(list) ? list : []).filter((id) => Object.hasOwn(staticNames, id)).slice(0, 20);
       const [wants, haves] = [known(want), known(have)];
       if (!wants.length || !haves.length) throw Object.assign(new Error('nothing to exchange'), { code: 'market.exchangeEmpty' });
-      await ensurePrices(true);
-      const convert = (amount, from, to) => roundPrice(prices.convert(league, amount, from, to));
+      await ensurePrices(true, league);
       const res = await client.exchange(config.lang, league, buildExchangeQuery(wants, haves, { minimum: Math.max(0, Math.floor(Number(minimum))) || undefined }));
       return {
         total: res.total,
         offers: exchangeOffers(res, league).slice(0, 50),
         // Lo que vale en poe.ninja una unidad de cada cosa que quieres, en la divisa base.
-        ninja: wants.map((id) => ({ id, value: convert(1, id, config.baseCurrency) })).filter((n) => n.value != null),
+        ninja: wants.map((id) => ({ id, value: toBase(1, id, league), currency: config.baseCurrency })).filter((n) => n.value != null),
+        rates: ratesFor(league, haves),
         url: exchangeUrl(league, res.id),
       };
     } catch (err) {
@@ -797,9 +831,9 @@
         // Mensaje para el vendedor, ya con las cantidades: «… {0} … {1} …»
         const part = (side) => String(side.whisper || '').replace('{0}', side.amount);
         offers.push({
-          per: roundPrice(per),
+          per,
           currency: o.exchange.currency,
-          perBase: roundPrice(prices.convert(league, per, o.exchange.currency, config.baseCurrency)),
+          perBase: toBase(per, o.exchange.currency, league),
           stock: o.item.stock,
           account: account.name,
           indexed: listing.indexed,
@@ -821,7 +855,7 @@
       const have = BASE_CURRENCIES.filter((c) => c !== want);
       const res = await client.exchange(config.lang, config.league, buildExchangeQuery(want, have));
       await ensurePrices();
-      return { total: res.total, offers: exchangeOffers(res, config.league).slice(0, 20), url: exchangeUrl(config.league, res.id) };
+      return { total: res.total, offers: exchangeOffers(res, config.league).slice(0, 20), rates: ratesFor(), url: exchangeUrl(config.league, res.id) };
     } catch (err) {
       throw localizedError(err);
     }
@@ -857,7 +891,8 @@
         filters: [{ name: 'CSV', extensions: ['csv'] }],
       });
       if (!filePath) return null;
-      await fsApi.writeTextFile(filePath, toCSV(history.list(), historyColumns()));
+      const rows = history.list().map((e) => ({ ...e, cheapest: roundPrice(e.cheapest), median: roundPrice(e.median) }));
+      await fsApi.writeTextFile(filePath, toCSV(rows, historyColumns()));
       return filePath;
     } finally {
       dialogOpen = false;
@@ -886,7 +921,11 @@
     const allowed = Object.fromEntries(Object.entries(patch || {}).filter(([k]) => k in DEFAULTS && k !== 'bounds'));
     const before = { ...config };
     config = { ...config, ...allowed, lang: normalizeLang(allowed.lang || config.lang) };
-    if (!BASE_CURRENCIES.includes(config.baseCurrency)) config.baseCurrency = DEFAULTS.baseCurrency;
+    // Si la nueva divisa principal ya se veía como adicional, se cambian el sitio.
+    if (allowed.baseCurrency && !allowed.extraCurrencies && before.extraCurrencies.includes(allowed.baseCurrency)) {
+      config.extraCurrencies = [...before.extraCurrencies, before.baseCurrency];
+    }
+    checkCurrencies();
     await saveConfig();
     if (allowed.contact !== undefined && allowed.contact !== before.contact) makeClients();
     if (config.lang !== before.lang) syncTray();
@@ -894,8 +933,11 @@
     if (config.remote !== before.remote) await syncRemote();
     // Cambios que alteran lo que se muestra: se rehace el objeto actual sin buscar de nuevo.
     const relocalize = config.lang !== before.lang || config.baseCurrency !== before.baseCurrency
-      || config.league !== before.league;
-    if (relocalize) pushToPhones('config', { lang: config.lang, league: config.league, baseCurrency: config.baseCurrency });
+      || String(config.extraCurrencies) !== String(before.extraCurrencies) || config.league !== before.league;
+    if (relocalize) {
+      const { lang, league, baseCurrency, extraCurrencies } = config;
+      pushToPhones('config', { lang, league, baseCurrency, extraCurrencies });
+    }
     if (relocalize && lastItemText) handleItemText(lastItemText, { relocalize: true });
     return config;
   }
@@ -941,15 +983,23 @@
     await T.process.relaunch();
   }
 
+  // Novedades de esta versión. pending: es la primera vez que se abre después de actualizarse.
+  const whatsNew = () => ({ version: info.version, from: config.seenVersion, pending: isPending(info.version, config.seenVersion) });
+
   // ---------- Arranque ----------
   let saveBoundsTimer = null;
   async function start() {
     info = await invoke('app_info');
     if (info.smoke) root = 'smoke/'; // modo prueba: carpeta de datos propia
     if (info.smokeScript) {
-      // Prueba de extremo a extremo: carpeta limpia e interfaz en español.
-      await fsApi.remove('smoke', { baseDir: AppData, recursive: true }).catch(() => {});
-      await writeFile('config.json', JSON.stringify({ lang: 'es', autoSearch: true }));
+      // Prueba de extremo a extremo: carpeta limpia e interfaz en español. Si acaba de actualizarse
+      // (scripts/test-update.sh) se conserva, para que salgan las novedades.
+      let seen = null;
+      try { seen = JSON.parse(await readFile('config.json')).seenVersion; } catch { /* sin carpeta */ }
+      if (info.smokeMode !== 'update' || !seen || compareVersions(seen, info.version) >= 0) {
+        await fsApi.remove('smoke', { baseDir: AppData, recursive: true }).catch(() => {});
+        await writeFile('config.json', JSON.stringify({ lang: 'es', autoSearch: true, seenVersion: info.version }));
+      }
     }
     await loadConfig();
     makeClients();
@@ -988,6 +1038,8 @@
     onImage: (cb) => handlers.image.push(cb),
     onUpdate: (cb) => handlers.update.push(cb),
     checkUpdate: async () => { await ready; return checkUpdate(); },
+    whatsNew: async () => { await ready; return whatsNew(); },
+    show: () => invoke('open_overlay'),
     installUpdate: async (onProgress) => { await ready; return installUpdate(onProgress); },
     openReleases: () => T.opener.openUrl(RELEASES_URL),
     search: async (spec, onProgress) => { await ready; return search(spec, onProgress); },

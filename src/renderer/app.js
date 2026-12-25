@@ -13,6 +13,7 @@ let hotkey = '';
 let marketHotkey = '';
 let currencyNames = {};
 let baseCurrency = 'exalted';
+let extraCurrencies = []; // otras divisas en las que se ven también los precios
 let current = null;     // último objeto recibido (equipo o apilable)
 let state = null;       // equipo: selección de afijos
 let history = [];       // búsquedas hechas con este objeto
@@ -28,7 +29,8 @@ let appVersion = '';
 let update = null;       // versión nueva: {version, current, notes}
 let updating = false;
 let updateCheck = null;  // resultado de «Buscar ahora»: {key, params}
-const shownValues = new Map(); // último valor de cada precio grande, para animar el cambio
+let news = null;         // novedades: {version, from, pending}
+const shownValues = new Map(); // último {value, currency} de cada precio grande, para animar el cambio
 
 const tr = (key, params) => I18N.t(lang, key, params);
 const icon = (name, size, cls) => ICONS.icon(name, size, cls);
@@ -42,21 +44,24 @@ function groupOf(row) {
 
 // ---------- Números y precios ----------
 const currencyName = (id) => currencyNames[id] || id;
-const { fmtNum, moneyNode, timeAgo } = UI.format({ lang: () => lang, currencyName, tr });
+const { fmtNum, moneyNode, moneyText, inMain, pricesIn, alsoNode, approxNode, timeAgo } = UI.format({
+  lang: () => lang, currencyName, tr, currencies: () => [baseCurrency, ...extraCurrencies],
+});
 const showBudget = (n) => UI.renderBudget($('budget'), n, tr('budget.short', { n }));
-const money = (value, currency) => (value == null ? '—' : `${fmtNum(value)} ${currencyName(currency)}`);
+const money = (value, currency) => (value == null ? '—' : moneyText({ value, currency }));
 
 // Precio grande con animación al cambiar (key identifica el hueco: mínimo, mediana...).
-function bigMoney(key, value, currency) {
+// Con `rates`, debajo sale en las demás divisas elegidas.
+function bigMoney(key, value, currency, rates) {
   const amount = el('span', { class: 'amount' }, '—');
   if (value == null) { shownValues.delete(key); return [amount]; }
-  countUp(amount, key, Number(value));
-  return [amount, el('span', { class: 'cur' }, coin(currency), currencyName(currency))];
+  const before = shownValues.get(key);
+  shownValues.set(key, { value: Number(value), currency });
+  countUp(amount, before && before.currency === currency ? before.value : null, Number(value));
+  return [amount, el('span', { class: 'cur' }, coin(currency), currencyName(currency)), rates ? alsoNode(pricesIn(value, currency, rates)) : null].filter(Boolean);
 }
 
-function countUp(node, key, to) {
-  const from = shownValues.get(key);
-  shownValues.set(key, to);
+function countUp(node, from, to) {
   if (REDUCED_MOTION || from == null || from === to || !Number.isFinite(from)) { node.textContent = fmtNum(to); return; }
   const start = performance.now();
   const step = (now) => {
@@ -101,6 +106,7 @@ function renderAll() {
   applyStaticTexts();
   renderStatus();
   renderUpdate();
+  renderNews();
   renderTabs();
   if (current && current.kind === 'stack') renderStack();
   if (state) {
@@ -138,9 +144,11 @@ async function updateHistoryCount() {
 function loadItem(data) {
   currencyNames = data.currencyNames || {};
   baseCurrency = data.baseCurrency || baseCurrency;
+  extraCurrencies = data.extraCurrencies || [];
   if (data.lang) lang = data.lang;
   const sameItem = data.relocalize && current && current.id === data.id;
   current = data;
+  if (!data.relocalize) showNews(false); // que no tape el precio
   if (tab !== 'item') showTab('item');
   $('empty').classList.add('hidden');
   if (!sameItem) updateHistoryCount();
@@ -260,7 +268,7 @@ function renderMinMode() {
 
 // Explicación del tier: del juego (Ctrl+Alt+C), calculado, con varias lecturas o sumado.
 function tierTitle(row) {
-  const reading = (o) => `T${o.tier}${o.hybrid ? ` ${tr('tier.hybridShort')}` : ''} (${o.tierRange})`;
+  const reading = (o) => `T${o.tier}${o.hybrid ? ` ${tr('tier.hybridShort')}` : ''} (${o.tierRange}${o.old ? `, ${tr('tier.old')}` : ''})`;
   if (!row.tierCalculated) return [row.modName, tr('tier.game', { tier: row.tier })].filter(Boolean).join(' · ');
   if (row.tierMerged) return tr('tier.merged', { tier: row.tier, range: row.tierRange });
   if (row.tierAmbiguous) return tr('tier.options', { list: row.tierOptions.map(reading).join(tr('tier.or')) });
@@ -372,11 +380,13 @@ function liquidity(total) {
 
 function renderPrice() {
   const card = $('priceCard');
-  const last = history[history.length - 1];
-  const prev = history[history.length - 2];
+  // Al cambiar de divisa principal, los precios ya encontrados se pasan a la nueva.
+  const inMainCurrency = (h) => h && { ...h, cheapest: inMain(h.cheapest, h.rates), median: inMain(h.median, h.rates) };
+  const last = inMainCurrency(history[history.length - 1]);
+  const prev = inMainCurrency(history[history.length - 2]);
   card.classList.toggle('idle', !last);
   card.classList.toggle('busy', searching);
-  const big = (key, p) => (p ? bigMoney(key, p.value, p.currency) : bigMoney(key, null));
+  const big = (key, p) => (p ? bigMoney(key, p.value, p.currency, last.rates) : bigMoney(key, null));
   $('priceMin').replaceChildren(...big('min', last && last.cheapest));
   $('priceMed').replaceChildren(...big('med', last && last.median));
 
@@ -406,7 +416,8 @@ function renderPrice() {
 // Reparto de precios de los anuncios mostrados: un punto por anuncio, con la mediana marcada.
 function renderChart(last) {
   const box = $('priceChart');
-  const values = shownListings.slice(0, 10).map((l) => l.priceBase).filter((v) => v != null);
+  const values = shownListings.slice(0, 10).map((l) => (l.price ? inMain({ value: l.price.amount, currency: l.price.currency }, lastResult.rates) : null))
+    .filter((p) => p && p.currency === baseCurrency).map((p) => p.value);
   if (searching || !last || values.length < 3) { box.classList.add('hidden'); box.replaceChildren(); return; }
   const min = Math.min(...values);
   const max = Math.max(...values);
@@ -496,7 +507,7 @@ async function search() {
     if (state !== mine) return;
     lastResult = { ...result, used };
     shownListings = result.listings;
-    history.push({ snap, used, similar: isSimilar() ? result.similar : null, total: result.total, fromCache: result.fromCache, ...result.summary });
+    history.push({ snap, used, similar: isSimilar() ? result.similar : null, total: result.total, fromCache: result.fromCache, rates: result.rates, ...result.summary });
     replay($('priceCard'), 'flash');
     showBudget(result.budget);
     renderCompare();
@@ -523,8 +534,10 @@ function renderCompare() {
   tbody.replaceChildren();
   const textOf = (key) => (state.rows.find((r) => r.key === key) || { text: key }).text;
   // En el móvil no cabe el nombre de la divisa en cada fila: ya está en la tarjeta del precio.
+  const also = (p, rates) => (p ? pricesIn(p.value, p.currency, rates).map((x) => `≈ ${moneyText(x)}`).join('\n') || null : null);
   const fmt = (p) => (!p ? '—' : PHONE && p.currency === baseCurrency ? fmtNum(p.value) : money(p.value, p.currency));
   history.forEach((h, i) => {
+    const [cheapest, median] = [inMain(h.cheapest, h.rates), inMain(h.median, h.rates)];
     const prev = history[i - 1];
     const prevKeys = new Set(prev ? prev.used.map((u) => u.key) : []);
     const nowKeys = new Set(h.used.map((u) => u.key));
@@ -541,7 +554,7 @@ function renderCompare() {
       onclick: () => restore(h.snap),
     },
     el('td', {}, el('span', { class: 'rank' }, i + 1)), el('td', {}, el('div', { class: 'diffs' }, parts)), el('td', { class: 'num' }, h.total >= 10000 ? '10000+' : h.total),
-    el('td', { class: 'num' }, fmt(h.cheapest)), el('td', { class: 'num strong' }, fmt(h.median))));
+    el('td', { class: 'num', title: also(cheapest, h.rates) }, fmt(cheapest)), el('td', { class: 'num strong', title: also(median, h.rates) }, fmt(median))));
   });
   const scroll = tbody.closest('.compare-scroll');
   scroll.scrollTop = scroll.scrollHeight; // la última búsqueda, siempre a la vista
@@ -561,10 +574,6 @@ function listingRow({ rank, image, price, approx, match, meta, details }) {
   node.style.animationDelay = `${Math.min(rank, 10) * 25}ms`;
   return node;
 }
-
-const approxNode = (value, currency) => (value != null && currency !== baseCurrency
-  ? el('span', { class: 'approx' }, tr('listing.approx', { value: fmtNum(value), currency: currencyName(baseCurrency) }))
-  : null);
 
 function renderResults() {
   const box = $('results');
@@ -589,7 +598,7 @@ function renderResults() {
     rank: i + 1,
     image: l.image,
     price: l.price ? moneyNode(l.price.amount, l.price.currency) : tr('listing.noPrice'),
-    approx: l.price ? approxNode(l.priceBase, l.price.currency) : null,
+    approx: l.price ? approxNode(pricesIn(l.price.amount, l.price.currency, lastResult.rates)) : null,
     meta: [l.ilvl ? `iLvl ${l.ilvl}` : null, l.corrupted ? tr('item.corrupted') : null, timeAgo(l.indexed)].filter(Boolean).join(' · '),
     match: matchChip(matches[i]),
     details: [
@@ -610,6 +619,7 @@ async function more() {
     const res = await overlay.listings({ queryId: mine.queryId, hashes: next });
     if (lastResult !== mine) return;
     shownListings = shownListings.concat(res.listings);
+    mine.rates = { ...mine.rates, ...res.rates };
     renderMods();
     renderResults();
   } catch (err) {
@@ -627,7 +637,7 @@ async function refetchListings() {
     const res = await overlay.listings({ queryId: mine.queryId, hashes: mine.hashes.slice(0, shownListings.length) });
     if (lastResult !== mine) return;
     shownListings = res.listings;
-    mine.url = res.url;
+    Object.assign(mine, { url: res.url, rates: res.rates });
     renderResults();
     renderPrice();
   } catch (err) {
@@ -656,7 +666,7 @@ function renderStack() {
       el('div', { class: 'value' }, ...bigMoney('ninja', ninja.unit[baseCurrency], baseCurrency)),
       el('div', { class: 'chips' }, others.map(([c, v]) => el('span', { class: 'chip money-chip' }, moneyNode(v, c)))),
       item.stackSize > 1 && ninja.total != null
-        ? el('div', { class: 'price-info' }, tr('stack.total', { n: item.stackSize, value: money(ninja.total, baseCurrency) }))
+        ? el('div', { class: 'price-info' }, tr('stack.total', { n: item.stackSize, value: [{ value: ninja.total, currency: baseCurrency }, ...pricesIn(ninja.total, baseCurrency, ninja.rates)].map(moneyText).join(' · ') }))
         : null,
     );
   }
@@ -688,7 +698,7 @@ function renderOffers() {
     el('div', { class: 'results' }, exchange.offers.map((o, i) => listingRow({
       rank: i + 1,
       price: moneyNode(o.per, o.currency),
-      approx: approxNode(o.perBase, o.currency),
+      approx: approxNode(pricesIn(o.per, o.currency, exchange.rates)),
       meta: [tr('stack.stock', { n: o.stock }), timeAgo(o.indexed)].join(' · '),
       details: null,
     }))),
@@ -701,6 +711,8 @@ async function loadHistory() {
   const date = new Intl.DateTimeFormat(lang, { dateStyle: 'short', timeStyle: 'short' });
   $('historyList').replaceChildren(...entries.map((e) => {
     const rarity = e.rarity || (e.source === 'poe.ninja' ? 'currency' : 'normal');
+    const price = (value) => (value != null ? inMain({ value, currency: e.currency }, e.rates) : null);
+    const [median, cheapest] = [price(e.median), price(e.cheapest)];
     return el('div', { class: 'hist', 'data-rarity': rarity, title: e.time ? date.format(new Date(e.time)) : '' },
       el('div', { class: 'glyph sm' }, picture(e.image, icon(e.source === 'poe.ninja' ? 'currency' : ICONS.glyphFor(e.cat), 18))),
       el('div', { class: 'hist-main' },
@@ -711,8 +723,9 @@ async function loadHistory() {
           e.similar ? `≈ ${tr('similar.short')}` : null,
         ].filter(Boolean).join(' · '))),
       el('div', { class: 'hist-price' },
-        e.median != null ? moneyNode(e.median, e.currency) : el('span', { class: 'hint' }, '—'),
-        e.cheapest != null && e.cheapest !== e.median ? el('div', { class: 'hint' }, `${tr('compare.cheapest')} ${fmtNum(e.cheapest)}`) : null));
+        median ? moneyNode(median.value, median.currency) : el('span', { class: 'hint' }, '—'),
+        median ? alsoNode(pricesIn(median.value, median.currency, e.rates)) : null,
+        cheapest && e.cheapest !== e.median ? el('div', { class: 'hint' }, `${tr('compare.cheapest')} ${fmtNum(cheapest.value)}`) : null));
   }));
   $('historyEmpty').classList.toggle('hidden', entries.length > 0);
   $('historyCount').textContent = entries.length > 99 ? '99+' : entries.length;
@@ -796,6 +809,39 @@ async function checkUpdateNow() {
   renderUpdate();
 }
 
+// ---------- Novedades ----------
+const isOpen = (id) => !$(id).classList.contains('hidden');
+
+function renderNews() {
+  if (!news || !isOpen('newsSheet')) return;
+  const { version, from, pending } = news;
+  $('newsTitle').textContent = tr(pending ? 'news.title' : 'news.titleAgain');
+  $('newsVersion').textContent = pending && from ? tr('news.versionFrom', { version, from }) : tr('news.version', { version });
+  $('newsList').replaceChildren(...POE.changelog.newsFor(version, pending ? from : null).map((n) => el('li', {},
+    el('div', { class: 'news-ico' }, icon(n.icon, 16)), el('div', {}, el('b', {}, n[lang][0]), el('span', {}, n[lang][1])))));
+}
+
+function showNews(open) {
+  if (open === isOpen('newsSheet')) return;
+  $('newsSheet').classList.toggle('hidden', !open);
+  if (open) {
+    toggleSettings(false);
+    renderNews();
+    $('newsOk').focus();
+  } else if (news.pending) {
+    news.pending = false;
+    overlay.setConfig({ seenVersion: news.version }); // ya leídas: no vuelven a salir solas
+  }
+}
+
+// Al arrancar: si la app es más nueva que la última vez, se abre la ventana con el resumen.
+async function loadNews() {
+  news = await overlay.whatsNew();
+  if (!news.pending) return;
+  showNews(true);
+  await overlay.show();
+}
+
 // ---------- Segunda pantalla ----------
 let remoteTimer = null;
 let remoteLinks = [];
@@ -856,16 +902,37 @@ function toggleSettings(open = $('settings').classList.contains('hidden')) {
   if (open) renderRemote(); else clearTimeout(remoteTimer);
 }
 
+// «Y también en»: las divisas que no son la principal, para activar las que quieras.
+function renderExtraCurrencies(currencies) {
+  $('extraCurrencies').replaceChildren(...currencies.filter((c) => c.id !== baseCurrency).map((c) => el('button', {
+    type: 'button', class: `pick ${extraCurrencies.includes(c.id) ? 'active' : ''}`, 'aria-pressed': String(extraCurrencies.includes(c.id)), 'data-currency': c.id,
+    onclick: () => {
+      const on = !extraCurrencies.includes(c.id);
+      saveCurrencies({ extraCurrencies: on ? [...extraCurrencies, c.id] : extraCurrencies.filter((x) => x !== c.id) }, currencies);
+    },
+  }, coin(c.id), currencyName(c.id))));
+}
+// Se rehacen el objeto y los precios con las divisas nuevas.
+async function saveCurrencies(patch, currencies) {
+  const cfg = await overlay.setConfig(patch);
+  ({ baseCurrency, extraCurrencies = [] } = cfg);
+  renderExtraCurrencies(currencies);
+  if (tab === 'history') loadHistory();
+}
+
 async function loadSettings() {
   const cfg = await overlay.getConfig();
   lang = cfg.lang;
   hotkey = cfg.hotkey;
   marketHotkey = cfg.marketHotkey || '';
   baseCurrency = cfg.baseCurrency;
-  for (const c of cfg.currencies) currencyNames[c.id] = currencyNames[c.id] || c.label;
+  extraCurrencies = cfg.extraCurrencies || [];
+  currencyNames = { ...currencyNames, ...Object.fromEntries(cfg.currencies.map((c) => [c.id, c.label])) };
   $('lang').replaceChildren(...cfg.langs.map((l) => el('option', { value: l.id, selected: l.id === cfg.lang }, l.label)));
   $('league').replaceChildren(...cfg.leagues.map((l) => el('option', { value: l, selected: l === cfg.league }, l)));
   $('baseCurrency').replaceChildren(...cfg.currencies.map((c) => el('option', { value: c.id, selected: c.id === cfg.baseCurrency }, c.label)));
+  $('baseCurrency').onchange = (e) => saveCurrencies({ baseCurrency: e.target.value }, cfg.currencies);
+  renderExtraCurrencies(cfg.currencies);
   $('position').value = cfg.position;
   $('autoSearch').checked = cfg.autoSearch;
   $('focusOnShow').checked = cfg.focusOnShow;
@@ -936,10 +1003,7 @@ $('lang').addEventListener('change', async (e) => {
   lang = e.target.value;
   renderAll(); // la interfaz cambia ya; los modificadores llegan traducidos
   await overlay.setConfig({ lang });
-});
-$('baseCurrency').addEventListener('change', (e) => {
-  baseCurrency = e.target.value;
-  overlay.setConfig({ baseCurrency }); // se rehace el objeto y los precios en la nueva divisa
+  loadSettings(); // los nombres de las divisas, en el idioma nuevo
 });
 $('position').addEventListener('change', (e) => overlay.setConfig({ position: e.target.value }));
 $('remote').addEventListener('change', async (e) => {
@@ -967,6 +1031,10 @@ $('updateSkip').addEventListener('click', () => {
   showUpdate(false);
   renderUpdate();
 });
+$('newsOk').addEventListener('click', () => showNews(false));
+$('newsAll').addEventListener('click', () => overlay.openReleases());
+$('showNews').addEventListener('click', () => { if (news) showNews(true); });
+$('newsSheet').addEventListener('click', (e) => { if (e.target === $('newsSheet')) showNews(false); });
 $('updateSheet').addEventListener('click', (e) => { if (e.target === $('updateSheet')) showUpdate(false); });
 $('exportHistory').addEventListener('click', async () => {
   try {
@@ -997,11 +1065,12 @@ $('clearHistory').addEventListener('click', async (e) => {
 
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
-    if (!$('updateSheet').classList.contains('hidden')) showUpdate(false);
+    if (isOpen('updateSheet')) showUpdate(false);
+    else if (isOpen('newsSheet')) showNews(false);
     else if (!$('settings').classList.contains('hidden')) toggleSettings(false);
     else overlay.hide();
   } else if (e.key === 'Enter' && tab === 'item' && state && !e.target.matches('select, button')
-    && $('updateSheet').classList.contains('hidden')) search();
+    && !isOpen('updateSheet') && !isOpen('newsSheet')) search();
 });
 
 ICONS.hydrate();
@@ -1015,11 +1084,12 @@ if (PHONE) {
   });
   // Sin ratón no hay textos al pasar por encima: se enseñan al tocar.
   document.addEventListener('click', (e) => {
-    const hint = e.target.closest('.tier, .tiers-info, .seen, .match, .liq, .similar, .delta');
+    const hint = e.target.closest('.tier, .tiers-info, .seen, .match, .liq, .similar, .delta, .approx.several');
     if (!hint || !hint.title) return;
     e.stopPropagation();
     setStatus({ message: hint.title });
   }, true);
 } else {
   loadSettings();
+  loadNews().catch(() => {});
 }

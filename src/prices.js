@@ -13,8 +13,11 @@
   // "Currency" basta para convertir precios; el resto se carga al valorar apilables.
   const CATEGORIES = [
     'Currency', 'Fragments', 'Runes', 'Essences', 'SoulCores', 'Idols', 'UncutGems',
-    'Expedition', 'Ritual', 'Delirium', 'Breach', 'Abyss',
+    'Expedition', 'Ritual', 'Delirium', 'Breach', 'Abyss', 'Forgemarks', 'Verisium',
   ];
+
+  // GGG les cambió el ID en la 1.0.1 y poe.ninja puede seguir usando el de antes.
+  const RENAMED = { 'crimson-copper': 'sanguar-resin', 'crimson-leather': 'sanguar-thread', 'crimson-silver': 'sanguar-oil' };
 
   class PriceBook {
     constructor({ userAgent, fetchImpl }) {
@@ -45,7 +48,10 @@
           }
         }
         for (const line of body.lines || []) {
-          if (line.primaryValue > 0) entry.values.set(line.id, line.primaryValue);
+          if (!(line.primaryValue > 0)) continue;
+          entry.values.set(line.id, line.primaryValue);
+          const renamed = RENAMED[line.id];
+          if (renamed && !entry.values.has(renamed)) entry.values.set(renamed, line.primaryValue);
         }
         entry.categories.add(category);
         return entry;
@@ -71,6 +77,11 @@
       return entry && entry.values.has(id) ? entry.values.get(id) : null;
     }
 
+    // Valor en divinos de cada divisa de `ids`: con esto la interfaz convierte sin volver a preguntar.
+    rates(league, ids) {
+      return Object.fromEntries(ids.map((id) => [id, this.divineValue(league, id)]).filter(([, value]) => value > 0));
+    }
+
     // Convierte `amount` de `from` a `to` (null si falta algún tipo de cambio).
     convert(league, amount, from, to) {
       if (from === to) return amount;
@@ -79,6 +90,14 @@
       if (a == null || b == null || b === 0) return null;
       return (amount * a) / b;
     }
+  }
+
+  // Como PriceBook.convert, pero con los valores que da PriceBook.rates.
+  function convertWith(rates, value, from, to) {
+    if (value == null) return null;
+    if (from === to) return value;
+    if (!rates || !(rates[from] > 0) || !(rates[to] > 0)) return null;
+    return (value * rates[from]) / rates[to];
   }
 
   // Redondeo legible: 0.0123 -> 0.012, 12.345 -> 12.3, 1234.5 -> 1235
@@ -91,8 +110,7 @@
     return Number(n.toPrecision(2));
   }
 
-
-  const api = { PriceBook, roundPrice, CATEGORIES };
+  const api = { PriceBook, roundPrice, convertWith, CATEGORIES };
   if (isNode) module.exports = api;
   else (root.POE = root.POE || {}).prices = api;
 })(typeof window !== 'undefined' ? window : globalThis);

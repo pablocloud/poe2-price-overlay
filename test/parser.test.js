@@ -182,5 +182,6 @@ test('filtros extra y modos de mínimo', () => {
   assert.equal(defaultMin(83), 74);
   assert.equal(defaultMin(83, 'tier', 80), 80);
   assert.equal(defaultMin(83, 'tier', null), 74);
+  assert.equal(defaultMin(13, 'tier', 15), 13); // objeto de antes de un parche que subió el tier
   assert.equal(defaultMin(83, 'exact'), 83);
 });

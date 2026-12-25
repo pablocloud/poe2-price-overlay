@@ -12,6 +12,10 @@
 //
 // El tier se cuenta como en el juego: T1 es el de más nivel entre los que pueden salir
 // en ese tipo de objeto.
+//
+// Un parche puede cambiar los valores de un afijo, pero los objetos que ya existían conservan los
+// suyos hasta que se les aplica un orbe divino. Por eso, al regenerar la tabla se guardan también
+// los rangos de la anterior que ya no están (entradas con o: 1).
 
 const fs = require('fs');
 const path = require('path');
@@ -67,6 +71,34 @@ function parseLine(line) {
 function weightFor(mod, tags) {
   for (const w of mod.spawn_weights || []) if (tags.has(w.tag)) return w.weight;
   return 0;
+}
+
+// Tabla que hay ahora en el repositorio, antes de sustituirla.
+function currentTable() {
+  try { return require(OUT); } catch { return null; }
+}
+
+// Añade a `cats` y `pool` las familias de `before` que han cambiado de rangos o ya no salen.
+function keepOld(before, pool, cats) {
+  const key = (f) => `${f.a}|${JSON.stringify(f.s)}`;
+  const ranges = (f) => JSON.stringify(f.t.map(([, lines]) => lines));
+  const places = new Map(); // familia antigua -> posición en pool
+  let kept = 0;
+  for (const [category, old] of Object.entries((before && before.cats) || {})) {
+    const index = cats[category];
+    if (!index) continue;
+    const now = new Set(Object.values(index).flat().map((i) => `${key(pool[i])}|${ranges(pool[i])}`));
+    for (const i of new Set(Object.values(old).flat())) {
+      const family = { ...before.pool[i], o: 1 };
+      const id = `${key(family)}|${ranges(family)}`;
+      if (now.has(id)) continue;
+      if (!places.has(id)) { places.set(id, pool.length); pool.push(family); }
+      for (const hash of new Set(family.s.flat())) (index[hash] = index[hash] || []).push(places.get(id));
+      kept++;
+      console.log(`  rango anterior: ${category} ${family.s.flat().join('+')}`);
+    }
+  }
+  return kept;
 }
 
 async function main() {
@@ -160,6 +192,7 @@ async function main() {
     cats[category] = index;
   }
 
+  const kept = keepOld(currentTable(), pool, cats);
   const data = { source: 'repoe-fork.github.io/poe2', generated: new Date().toISOString().slice(0, 10), pool, cats };
   const body = `// Generado por scripts/build-tiers.js (npm run tiers). No editar a mano.\n`
     + `// Datos de modificadores: ${data.source} · ${data.generated}\n`
@@ -172,7 +205,7 @@ async function main() {
     console.log(`  ${unmapped.size} líneas sin stat de trade (se omiten), p. ej.:`);
     for (const k of [...unmapped].slice(0, Number(process.env.SHOW_UNMAPPED || 8))) console.log(`    ${k}`);
   }
-  console.log(`Listo: ${Object.keys(cats).length} categorías, ${familyCount} familias (${pool.length} distintas), ${(body.length / 1024).toFixed(0)} KB -> ${path.relative(process.cwd(), OUT)}`);
+  console.log(`Listo: ${Object.keys(cats).length} categorías, ${familyCount} familias (${pool.length} distintas, ${kept} con rangos anteriores), ${(body.length / 1024).toFixed(0)} KB -> ${path.relative(process.cwd(), OUT)}`);
 }
 
 main().catch((err) => { console.error(err); process.exit(1); });

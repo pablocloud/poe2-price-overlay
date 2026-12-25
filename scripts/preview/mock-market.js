@@ -83,10 +83,12 @@
       ] };
   };
 
+  const money = { baseCurrency: 'exalted', extraCurrencies: (q.get('also') ?? 'divine').split(',').filter(Boolean) };
+  const RATES = { divine: 1, exalted: 1 / 46, chaos: 0.33 };
   const pct = (v, tierMin) => ({ pct: Math.floor(v * 0.9), tier: tierMin ?? Math.floor(v * 0.9), exact: v });
   const mod = (type, id, es, en, value, tier, affix, range) => ({ key: id, type, statId: `${type}.stat_${id}`, text: T(es, en), value, tier, affix, tierRange: range, tierMin: range ? parseInt(range, 10) : null, mins: pct(value, range ? parseInt(range, 10) : null) });
   const ring = {
-    kind: 'item', id: 'x', lang: L, gameLang: L, currencyNames: names, baseCurrency: 'exalted', minMode: 'pct', autoSearch: true, time: Date.now(),
+    kind: 'item', id: 'x', lang: L, gameLang: L, currencyNames: names, ...money, minMode: 'pct', autoSearch: true, time: Date.now(),
     item: { rarity: 'rare', name: 'Viper Spiral', typeLine: T('Anillo de rubí', 'Ruby Ring'), baseType: T('Anillo de rubí', 'Ruby Ring'), category: 'accessory.ring', image: RING_IMAGE, itemLevel: 81 },
     mods: [
       mod('implicit', 3372524247, '+25% a la resistencia al fuego', '+25% to Fire Resistance', 25),
@@ -98,8 +100,8 @@
     ],
     pseudo: [{ key: 'p0', statId: 'pseudo.pseudo_total_elemental_resistance', text: T('+103% total a las resistencias elementales', '+103% total Elemental Resistance'), value: 103, mins: pct(103) }],
   };
-  const stack = { kind: 'stack', id: 's', lang: L, currencyNames: names, baseCurrency: 'exalted', autoSearch: true, time: Date.now(),
-    item: { staticId: 'annul', name: names.annul, stackSize: 4, image: CUR_IMAGES.annul }, ninja: { unit: { exalted: 148, divine: 3.2, chaos: 9.7 }, total: 592 } };
+  const stack = { kind: 'stack', id: 's', lang: L, currencyNames: names, ...money, autoSearch: true, time: Date.now(),
+    item: { staticId: 'annul', name: names.annul, stackSize: 4, image: CUR_IMAGES.annul }, ninja: { unit: { exalted: 148, divine: 3.2, chaos: 9.7 }, total: 592, rates: RATES } };
 
   const handlers = { item: [], image: [], error: [], config: [], state: [] };
   const emit = (kind, data) => handlers[kind].forEach((cb) => cb(data));
@@ -111,10 +113,10 @@
     resume: () => pause.forEach((cb) => cb(false)),
     async data() {
       const filters = (await (await fetch('/filters.json')).json())[L];
-      return { lang: L, league: 'Conquerors of Wraeclast', leagues: ['Conquerors of Wraeclast', 'HC Conquerors of Wraeclast', 'Standard', 'Hardcore'], baseCurrency: 'exalted', currencies: ['exalted', 'divine', 'chaos'], filters, items, stats, statics, budget: 5 };
+      return { lang: L, league: 'Conquerors of Wraeclast', leagues: ['Conquerors of Wraeclast', 'HC Conquerors of Wraeclast', 'Standard', 'Hardcore'], ...money, currencies: ['exalted', 'divine', 'chaos'], filters, items, stats, statics, budget: 5 };
     },
     async setMinMode() {},
-    async config() { return { version: '1', lang: L, league: 'Conquerors of Wraeclast', baseCurrency: 'exalted' }; },
+    async config() { return { version: '1', lang: L, league: 'Conquerors of Wraeclast', ...money }; },
     async search({ body, similar }, onProgress) {
       window.lastBody = body; // para mirar la consulta desde las pruebas
       await wait(q.get('slow') ? 60000 : 250);
@@ -124,14 +126,14 @@
       const spear = JSON.stringify(body).includes('weapon.spear');
       const listings = Array.from({ length: 10 }, (_, i) => listing(i, spear));
       const byPrice = body.sort.price === 'asc';
-      return { queryId: 'q', total: spear ? 2140 : 129, hashes: Array.from({ length: 40 }, (_, i) => `${i}`.padStart(64, '0')), listings, similar: partial ? { kind: 'partial', need: 3, of: 5 } : null, fromCache: false, budget: 4, url: '#',
+      return { queryId: 'q', total: spear ? 2140 : 129, hashes: Array.from({ length: 40 }, (_, i) => `${i}`.padStart(64, '0')), listings, similar: partial ? { kind: 'partial', need: 3, of: 5 } : null, fromCache: false, budget: 4, url: '#', rates: RATES, league: 'Conquerors of Wraeclast',
         summary: byPrice ? { cheapest: { value: 38, currency: 'exalted' }, median: { value: 50, currency: 'exalted' } } : { cheapest: null, median: null } };
     },
-    async listings({ hashes }) { await wait(200); return { listings: hashes.map((h) => listing(Number(h))) }; },
+    async listings({ hashes }) { await wait(200); return { listings: hashes.map((h) => listing(Number(h))), rates: RATES }; },
     async exchange({ want, have }) {
       await wait(200);
       const rows = [[3, 1, 'divine', 138, 12], [148, 1, 'exalted', 148, 40], [10, 1, 'chaos', 151, 7], [450, 3, 'exalted', 150, 96], [7, 2, 'divine', 161, 210]];
-      return { total: 5, url: '#', ninja: want.map((id) => ({ id, value: 148 })), offers: rows.filter((r) => have.includes(r[2])).map(([pay, get, currency, perBase, stock], i) => ({ per: pay / get, currency, perBase, stock, account: `${people[i]}#${2000 + i}`, indexed: new Date(Date.now() - i * 900e3).toISOString(), get: { id: want[0], amount: get }, pay: { id: currency, amount: pay }, online: i === 3 ? 'afk' : 'online', whisper: '@x hi' })) };
+      return { total: 5, url: '#', rates: RATES, ninja: want.map((id) => ({ id, value: 148, currency: 'exalted' })), offers: rows.filter((r) => have.includes(r[2])).map(([pay, get, currency, perBase, stock], i) => ({ per: pay / get, currency, perBase, stock, account: `${people[i]}#${2000 + i}`, indexed: new Date(Date.now() - i * 900e3).toISOString(), get: { id: want[0], amount: get }, pay: { id: currency, amount: pay }, online: i === 3 ? 'afk' : 'online', whisper: '@x hi' })) };
     },
     start() {
       setTimeout(() => emit('state', view === 'offline' ? 'off' : 'on'), 50);

@@ -93,7 +93,7 @@ AppImage: `chmod +x POE2-Price-Overlay-Linux.AppImage` and run it. The always-on
 ## Features
 
 ### The price, front and centre
-A card shows the cheapest listing and the median of the 10 cheapest, the number of listings (with a coloured dot for liquidity) and a strip with how those 10 prices are spread out, so one lowball listing does not fool you. Prices listed in other currencies are converted to exalted, divine or chaos orbs with poe.ninja rates.
+A card shows the cheapest listing and the median of the 10 cheapest, the number of listings (with a coloured dot for liquidity) and a strip with how those 10 prices are spread out, so one lowball listing does not fool you. Prices listed in other currencies are converted to exalted, divine or chaos orbs with poe.ninja rates, and you can see every price in two or all three at once.
 
 Prices come from what you can buy right now: **instant buyout** listings (the seller can be offline) plus **in-person** trades with sellers who are online. **Website** opens the same search on the official trade site, where you start the purchase.
 
@@ -103,7 +103,7 @@ Even with a plain Ctrl+C, the app works out each affix's tier from its value wit
 | Tier | Meaning |
 |---|---|
 | `T2` | Tier 2. Hover it for the range (e.g. 60–79) and the affix level |
-| `T1?` | The value fits more than one reading: a double affix such as evasion + life, or rarity as a prefix or a suffix. Hover it to see every option, or copy with Ctrl+Alt+C to know for sure |
+| `T1?` | The value fits more than one reading: a double affix such as evasion + life, or rarity as a prefix or a suffix. Hover it to see every option, or copy with Ctrl+Alt+C to know for sure. Items dropped before a patch keep their old values, so the ranges they had count too |
 | `T6+` | The line adds up two affixes, because the game merges affixes that give the same stat |
 
 Listings show GGG's own tier for each affix, merged lines included (`P7+S2`). Implicits, runes, pseudo totals and uniques have no tiers in the game, so none is shown.
@@ -166,7 +166,7 @@ It is off by default. While it is on, the PC accepts connections from your local
 Orbs, runes, essences, soul cores… show the poe.ninja price per unit and for the whole stack. One click shows live offers from GGG's currency exchange.
 
 ### Automatic updates
-The app checks for a new version when it starts and every 6 hours. If there is one, a notice shows what changed with three choices: **Update now**, **Later** or **Skip this version**. It downloads with a progress bar, installs and restarts on its own, and your settings and history are kept. Every update is signed: the app checks the signature before installing and refuses any file that was not published from this repository. You can turn off the automatic check or check by hand in ⚙.
+The app checks for a new version when it starts and every 6 hours. If there is one, a notice shows what changed with three choices: **Update now**, **Later** or **Skip this version**. It downloads with a progress bar, installs and restarts on its own, and your settings and history are kept. When it opens again, a short summary shows the most important changes (you can read it again in ⚙). Every update is signed: the app checks the signature before installing and refuses any file that was not published from this repository. You can turn off the automatic check or check by hand in ⚙.
 
 ### History
 Every item you check is saved with its prices, and you can export it to CSV (it opens fine in Excel).
@@ -177,7 +177,8 @@ Every item you check is saved with its prices, and you can export it to CSV (it 
 |---|---|---|
 | Language | your system's | English or Spanish |
 | League | the current one | League to search in |
-| Show prices in | Exalted Orb | Currency used for every price |
+| Show prices in | Exalted Orb | Main currency for every price |
+| And also in | None | Other currencies to show next to it: Exalted, Divine or Chaos Orbs. Also on the phone and the market page |
 | Window position | Next to the cursor | Or “where I left it”. The size is always remembered |
 | Search as soon as an item is copied | On | Turn it off to search only when you press Search |
 | Take focus from the game | Off | The window appears without stealing focus and takes it when you click it |
@@ -271,7 +272,7 @@ Every push to `main` runs the tests and the [Build & Release workflow](.github/w
 2. Create the signing key with `npx tauri signer generate -w ~/.tauri/poe2-price-overlay.key`. Put its public key (`.key.pub`) in `plugins.updater.pubkey` in `src-tauri/tauri.conf.json`.
 3. In GitHub, go to **Settings › Secrets and variables › Actions** and add the secret `TAURI_SIGNING_PRIVATE_KEY` with the contents of the private key. If the key has a password, also add `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`. Keep a backup of the key: without it, installed copies cannot be updated.
 
-- **New version:** `npm version patch` (or `minor` / `major`) bumps the version in `package.json`, `tauri.conf.json` and `Cargo.toml` and commits it. Then `git push`. A new release is created with the list of changes.
+- **New version:** first add what is new to `src/changelog.js` (the summary the app shows after updating) and commit it: without it, the next command stops. `npm version patch` (or `minor` / `major`) bumps the version in `package.json`, `tauri.conf.json` and `Cargo.toml` and commits it. Then `git push`. A new release is created with the list of changes.
 - **Same version:** a push without a version bump replaces the installers of the current release, so the download links always have the latest build. Installed apps are only told about new version numbers.
 - Pushes that only change Markdown files or `docs/` do not trigger a build. You can also run the workflow by hand from the Actions tab.
 
@@ -292,6 +293,7 @@ Every push to `main` runs the tests and the [Build & Release workflow](.github/w
 | `src/prices.js` | poe.ninja rates and currency conversion |
 | `src/tiers.js`, `src/tiers-data.js` | Tier of each affix worked out from its value (table built by `npm run tiers` from [repoe-fork](https://repoe-fork.github.io/poe2/)) |
 | `src/i18n.js` | All UI text in every language |
+| `src/changelog.js` | What is new in each version, shown after updating |
 | `scripts/publish-release.sh` | Creates or updates the GitHub release (used by the workflow) |
 | `scripts/updater-manifest.js` | Writes `latest.json` with the signature of each installer |
 
@@ -304,7 +306,7 @@ Bug reports and pull requests are welcome. If an item is not recognised or a pri
 ## Known limitations
 
 - The median uses the 10 cheapest listings.
-- poe.ninja does not price everything (lineage gems, for example). Those prices stay in their original currency.
+- poe.ninja does not price everything (waystones, for example). Those prices stay in their original currency.
 - The market has no weighted sums: GGG only accepts them from logged-in players, and the app never uses your account.
 - Spanish item headers (`Clase de objeto`, `Rareza`…) have not been tested with the real game client yet.
 

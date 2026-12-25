@@ -170,12 +170,13 @@
 
   // Mínimo por defecto según el modo elegido:
   //  pct   -> un 10 % por debajo del valor del objeto
-  //  tier  -> suelo del tier (si se copió con Ctrl+Alt+C), si no como pct
+  //  tier  -> suelo del tier, si se sabe; si no, como pct. Nunca más de lo que tiene el objeto: tras
+  //           un parche, un objeto antiguo puede quedar por debajo del suelo nuevo de su tier
   //  exact -> el valor del objeto
   function defaultMin(value, mode = 'pct', tierMin = null) {
     if (value == null || value <= 0) return null;
     if (mode === 'exact') return value;
-    if (mode === 'tier' && tierMin != null) return tierMin;
+    if (mode === 'tier' && tierMin != null) return Math.min(tierMin, value);
     if (value < 10) return Math.floor(value);
     return Math.floor(value * 0.9);
   }

@@ -93,7 +93,7 @@ AppImage: `chmod +x POE2-Price-Overlay-Linux.AppImage` y ejecútala. La ventana 
 ## Qué hace
 
 ### El precio, a la vista
-Una tarjeta muestra el anuncio más barato y la mediana de los 10 más baratos, el número de anuncios (con un punto de color según la liquidez) y una franja con el reparto de esos 10 precios, para que un anuncio tirado de precio no te engañe. Los precios en otras divisas se convierten a exaltados, divinos o caos con los tipos de cambio de poe.ninja.
+Una tarjeta muestra el anuncio más barato y la mediana de los 10 más baratos, el número de anuncios (con un punto de color según la liquidez) y una franja con el reparto de esos 10 precios, para que un anuncio tirado de precio no te engañe. Los precios en otras divisas se convierten a exaltados, divinos o caos con los tipos de cambio de poe.ninja, y puedes ver cada precio en dos o en las tres a la vez.
 
 Los precios salen de lo que puedes comprar ahora: anuncios de **compra instantánea** (aunque el vendedor no esté) y de trato **en persona** con vendedores conectados. **Ver en la web** abre esa misma búsqueda en la web oficial de trade, donde empiezas la compra.
 
@@ -103,7 +103,7 @@ También con Ctrl+C normal, la app calcula el tier de cada afijo por su valor co
 | Tier | Qué significa |
 |---|---|
 | `T2` | Tier 2. Pasa el ratón para ver el rango (p. ej. 60–79) y el nivel del afijo |
-| `T1?` | El valor admite varias lecturas: un afijo doble como evasión + vida, o la rareza como prefijo o como sufijo. Pasa el ratón para ver todas, o copia con Ctrl+Alt+C para saberlo seguro |
+| `T1?` | El valor admite varias lecturas: un afijo doble como evasión + vida, o la rareza como prefijo o como sufijo. Pasa el ratón para ver todas, o copia con Ctrl+Alt+C para saberlo seguro. Los objetos de antes de un parche conservan sus valores, así que también cuentan los rangos que tenían |
 | `T6+` | La línea suma dos afijos, porque el juego junta los que dan el mismo stat |
 
 En los anuncios se ve el tier que da GGG para cada afijo, también en las líneas sumadas (`P7+S2`). Los implícitos, las runas, los totales y los únicos no tienen tier en el juego, así que no se muestra.
@@ -166,7 +166,7 @@ Está apagada por defecto. Encendida, el PC solo acepta conexiones de tu red loc
 Orbes, runas, esencias, núcleos de alma… muestran el precio de poe.ninja por unidad y de la pila entera. Con un clic, las ofertas del mercado de cambio de GGG.
 
 ### Actualizaciones automáticas
-La app busca versiones nuevas al abrirse y cada 6 horas. Si hay una, un aviso te cuenta qué cambia y te deja elegir: **Actualizar ahora**, **Más tarde** u **Omitir esta versión**. La descarga lleva barra de progreso, se instala y la app se reinicia sola, y se conservan los ajustes y el historial. Cada actualización va firmada: la app comprueba la firma antes de instalar y rechaza cualquier archivo que no se haya publicado desde este repositorio. En ⚙ puedes desactivar la búsqueda automática o buscar a mano.
+La app busca versiones nuevas al abrirse y cada 6 horas. Si hay una, un aviso te cuenta qué cambia y te deja elegir: **Actualizar ahora**, **Más tarde** u **Omitir esta versión**. La descarga lleva barra de progreso, se instala y la app se reinicia sola, y se conservan los ajustes y el historial. Al volver a abrirse, un resumen breve te cuenta lo más importante (puedes volver a leerlo en ⚙). Cada actualización va firmada: la app comprueba la firma antes de instalar y rechaza cualquier archivo que no se haya publicado desde este repositorio. En ⚙ puedes desactivar la búsqueda automática o buscar a mano.
 
 ### Historial
 Cada objeto consultado se guarda con sus precios y se puede exportar a CSV (se abre bien en Excel).
@@ -177,7 +177,8 @@ Cada objeto consultado se guarda con sus precios y se puede exportar a CSV (se a
 |---|---|---|
 | Idioma | el del sistema | Inglés o español |
 | Liga | la actual | Liga en la que se busca |
-| Mostrar precios en | Orbe exaltado | Divisa en la que se muestran todos los precios |
+| Mostrar precios en | Orbe exaltado | Divisa principal de todos los precios |
+| Y también en | Ninguna | Otras divisas que se ven al lado: orbes exaltados, divinos o de caos. También en el móvil y en la página de mercado |
 | Posición de la ventana | Junto al cursor | O «donde la dejé». El tamaño se recuerda siempre |
 | Buscar nada más copiar | Sí | Si lo desactivas, solo busca al pulsar Buscar |
 | Quitar el foco al juego | No | La ventana aparece sin quitar el foco y lo toma cuando haces clic en ella |
@@ -271,7 +272,7 @@ Cada push a `main` pasa las pruebas y lanza el [workflow Build & Release](.githu
 2. Crea la clave de firma con `npx tauri signer generate -w ~/.tauri/poe2-price-overlay.key`. Pon su clave pública (`.key.pub`) en `plugins.updater.pubkey` de `src-tauri/tauri.conf.json`.
 3. En GitHub, ve a **Settings › Secrets and variables › Actions** y añade el secret `TAURI_SIGNING_PRIVATE_KEY` con el contenido de la clave privada. Si la clave tiene contraseña, añade también `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`. Guarda una copia de la clave: sin ella, las copias instaladas no se pueden actualizar.
 
-- **Versión nueva:** `npm version patch` (o `minor` / `major`) sube la versión en `package.json`, `tauri.conf.json` y `Cargo.toml` y hace el commit. Después, `git push`. Se crea una release nueva con la lista de cambios.
+- **Versión nueva:** primero añade las novedades a `src/changelog.js` (el resumen que enseña la app al actualizarse) y haz commit: sin ellas, el comando siguiente se para. `npm version patch` (o `minor` / `major`) sube la versión en `package.json`, `tauri.conf.json` y `Cargo.toml` y hace el commit. Después, `git push`. Se crea una release nueva con la lista de cambios.
 - **Misma versión:** un push sin subir la versión sustituye los instaladores de la release actual, así los enlaces de descarga tienen siempre la última compilación. A las apps instaladas solo se les avisa de números de versión nuevos.
 - Los pushes que solo cambian archivos Markdown o `docs/` no compilan. También puedes lanzar el workflow a mano desde la pestaña Actions.
 
@@ -292,6 +293,7 @@ Cada push a `main` pasa las pruebas y lanza el [workflow Build & Release](.githu
 | `src/prices.js` | Tipos de cambio de poe.ninja y conversión entre divisas |
 | `src/tiers.js`, `src/tiers-data.js` | Tier de cada afijo calculado por su valor (tabla generada con `npm run tiers` a partir de [repoe-fork](https://repoe-fork.github.io/poe2/)) |
 | `src/i18n.js` | Todos los textos de la interfaz en cada idioma |
+| `src/changelog.js` | Novedades de cada versión, que se enseñan al actualizarse |
 | `scripts/publish-release.sh` | Crea o actualiza la release de GitHub (lo usa el workflow) |
 | `scripts/updater-manifest.js` | Escribe `latest.json` con la firma de cada instalador |
 
@@ -304,7 +306,7 @@ Los avisos de fallos y los pull requests son bienvenidos. Si un objeto no se rec
 ## Limitaciones conocidas
 
 - La mediana se calcula sobre los 10 anuncios más baratos.
-- poe.ninja no tiene precio de todo (por ejemplo, de las gemas de linaje). En ese caso el precio queda en su divisa original.
+- poe.ninja no tiene precio de todo (por ejemplo, de las piedras guía). En ese caso el precio queda en su divisa original.
 - El mercado no tiene sumas ponderadas: GGG solo las acepta a jugadores con la sesión iniciada, y la app nunca usa tu cuenta.
 - Los textos de cabecera en español (`Clase de objeto`, `Rareza`…) aún no se han probado con el juego real.
 

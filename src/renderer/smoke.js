@@ -68,11 +68,24 @@
     try {
       const { version } = await overlay.getConfig();
       const hidden = (sel) => $(sel).classList.contains('hidden');
+      // Recién actualizada: se abre sola con el resumen de novedades, y al cerrarlo no vuelve a salir.
+      const { pending, from } = await overlay.whatsNew();
+      if (pending) {
+        await until(() => !hidden('#newsSheet'), 10000);
+        await wait(500);
+        check(`versión ${version}: resumen de novedades`, $$('#newsList li').length > 0 && $('#newsVersion').textContent.includes(from)
+          && await window.__TAURI__.window.getCurrentWindow().isVisible(),
+        `${$('#newsVersion').textContent} | ${$$('#newsList b').map((n) => n.textContent).join(' / ')}`);
+        $('#newsOk').click();
+        await wait(500);
+        check('las novedades ya leídas no vuelven a salir', hidden('#newsSheet') && !(await overlay.whatsNew()).pending);
+      }
       $('#checkUpdate').click();
       await until(() => !hidden('#updateSheet') || !$('#checkUpdate').disabled, 30000);
       if (hidden('#updateSheet')) {
-        check(`versión ${version}: sin versiones nuevas`, $('#updateStatus').textContent === I18N.t('es', 'update.upToDate'),
-          $('#updateStatus').textContent);
+        const ok = $('#updateStatus').textContent === I18N.t('es', 'update.upToDate');
+        const why = ok ? '' : await overlay.checkUpdate().then(() => '', (err) => ` (${(err && err.message) || err})`);
+        check(`versión ${version}: sin versiones nuevas`, ok, $('#updateStatus').textContent + why);
       } else {
         check(`versión ${version}: aviso de versión nueva`, true,
           `${$('#updateVersions').textContent} | ${$$('#updateNotes li').map((li) => li.textContent).join(' / ')}`);
@@ -216,6 +229,16 @@
     change('#lang', 'en');
     await until(() => $('#mods').innerText.includes('to maximum Life'), 15000);
     check('cambio a inglés en caliente', $('#mods').innerText.includes('to maximum Life') && $$('#compare tbody tr').length === 2);
+
+    // 4a. Otra divisa además de la principal: sale en la tarjeta y en los anuncios, sin volver a buscar.
+    await until(() => /Divine Orb/.test($('[data-currency=divine]').textContent), 10000);
+    check('monedas de Ajustes en el idioma nuevo', $('#baseCurrency').selectedOptions[0].textContent === 'Exalted Orb' && $('[data-currency=divine]').textContent === 'Divine Orb');
+    const sent = overlay._sentSearches();
+    $('[data-currency=divine]').click();
+    await until(() => $('#priceMed .also .coin.divine') && $$('#results .listing .approx').length > 0, 10000);
+    const also = $('#priceMed .also');
+    check('precio también en la segunda divisa', also && /\d.*Divine Orb/.test(also.textContent) && $$('#results .listing .approx').length > 0
+      && overlay._sentSearches() === sent, `${$('#priceMed').textContent} | ${($('#results .listing .price') || {}).textContent}`);
 
     // 4b. Ctrl+C normal: la app calcula tier y prefijo/sufijo (sin buscar, para no gastar peticiones).
     await overlay.setConfig({ autoSearch: false });
