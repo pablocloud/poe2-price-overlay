@@ -948,6 +948,7 @@
   // app se reinicia. Los ajustes y el historial no se tocan.
   const REPO = 'pablocloud/poe2-price-overlay'; // npm run set-repo -- dueño/repositorio
   const RELEASES_URL = `https://github.com/${REPO}/releases/latest`;
+  const DONATE_URL = 'https://www.paypal.com/paypalme/PabloVerdugo168'; // también en capabilities/default.json
   const UPDATE_FIRST_CHECK = 10 * 1000;     // poco después de abrir la app
   const UPDATE_EVERY = 6 * 60 * 60 * 1000;  // y cada 6 horas
   let pendingUpdate = null;
@@ -1042,6 +1043,8 @@
     show: () => invoke('open_overlay'),
     installUpdate: async (onProgress) => { await ready; return installUpdate(onProgress); },
     openReleases: () => T.opener.openUrl(RELEASES_URL),
+    openDonate: () => T.opener.openUrl(DONATE_URL),
+    copyText: (text) => invoke('copy_text', { text }),
     search: async (spec, onProgress) => { await ready; return search(spec, onProgress); },
     listings: async (args) => { await ready; return listings(args); },
     exchange: async () => { await ready; return exchange(); },

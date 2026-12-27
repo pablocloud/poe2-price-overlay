@@ -233,6 +233,10 @@
     // 4a. Otra divisa además de la principal: sale en la tarjeta y en los anuncios, sin volver a buscar.
     await until(() => /Divine Orb/.test($('[data-currency=divine]').textContent), 10000);
     check('monedas de Ajustes en el idioma nuevo', $('#baseCurrency').selectedOptions[0].textContent === 'Exalted Orb' && $('[data-currency=divine]').textContent === 'Divine Orb');
+    // En las pruebas no se escribe en el portapapeles: se comprueba que el botón llega a la parte en Rust.
+    $('#settings [data-support=discord]').click();
+    await until(() => /mundosvt/.test($('#status').textContent), 5000);
+    check('botón para avisar por Discord', /copied/.test($('#status').textContent), $('#status').textContent);
     const sent = overlay._sentSearches();
     $('[data-currency=divine]').click();
     await until(() => $('#priceMed .also .coin.divine') && $$('#results .listing .approx').length > 0, 10000);

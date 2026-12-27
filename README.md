@@ -9,6 +9,11 @@
 </p>
 
 <p align="center">
+  <a href="https://www.paypal.com/paypalme/PabloVerdugo168"><img alt="Donate with PayPal" src="https://img.shields.io/badge/Donate-PayPal-0070e0?style=for-the-badge&labelColor=1a1612&logo=paypal&logoColor=white"></a>
+  <a href="https://discord.com/channels/@me"><img alt="Found a bug or missing something? Message mundosvt on Discord" src="https://img.shields.io/badge/Bug%20or%20idea%3F-Discord%3A%20mundosvt-5865f2?style=for-the-badge&labelColor=1a1612&logo=discord&logoColor=white"></a>
+</p>
+
+<p align="center">
   <a href="https://github.com/pablocloud/poe2-price-overlay/releases/latest"><img alt="latest release" src="https://img.shields.io/github/v/release/pablocloud/poe2-price-overlay?style=flat-square&label=latest%20release&labelColor=3a3128&color=e5b357"></a>
   <a href="https://github.com/pablocloud/poe2-price-overlay/releases"><img alt="downloads" src="https://img.shields.io/github/downloads/pablocloud/poe2-price-overlay/total?style=flat-square&label=downloads&labelColor=3a3128&color=1a1612"></a>
   <a href="https://github.com/pablocloud/poe2-price-overlay/actions/workflows/release.yml"><img alt="build" src="https://img.shields.io/github/actions/workflow/status/pablocloud/poe2-price-overlay/release.yml?branch=main&style=flat-square&label=build&labelColor=3a3128"></a>
@@ -299,9 +304,12 @@ Every push to `main` runs the tests and the [Build & Release workflow](.github/w
 
 **Adding a language:** add an entry in `src/i18n.js` and its trade site in `SITES` (`src/trade.js`). `test/i18n.test.js` tells you if any text is missing.
 
-## Contributing
+## Help and support
 
-Bug reports and pull requests are welcome. If an item is not recognised or a price looks wrong, open an issue and paste the text the game copied with Ctrl+C.
+- **Found a bug or missing something?** Send a message to **mundosvt** on [Discord](https://discord.com/channels/@me) (add the name as a friend first) or open an issue. If an item is not recognised or a price looks wrong, paste the text the game copied with Ctrl+C.
+- **Do you like the app?** It is free, and you can support it with a [PayPal donation](https://www.paypal.com/paypalme/PabloVerdugo168).
+
+Both buttons are also in the app, in Settings. Pull requests are welcome too.
 
 ## Known limitations
 

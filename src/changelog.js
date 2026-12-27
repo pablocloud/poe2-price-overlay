@@ -12,6 +12,21 @@
   // icon: uno de src/renderer/icons.js. en / es: [título, explicación].
   const CHANGES = [
     {
+      version: '1.4.1',
+      news: [
+        {
+          icon: 'chat',
+          en: ['Tell me what fails or is missing', 'In Settings, under “Help and support”, you can copy my Discord name to send me a message.'],
+          es: ['Cuéntame qué falla o qué falta', 'En Ajustes, en «Ayuda y apoyo», puedes copiar mi nombre de Discord para escribirme.'],
+        },
+        {
+          icon: 'heart',
+          en: ['Support the app', 'It is still free. If you find it useful, you can now donate with PayPal.'],
+          es: ['Apoya la app', 'Sigue siendo gratis. Si te resulta útil, ahora puedes donar con PayPal.'],
+        },
+      ],
+    },
+    {
       version: '1.4.0',
       news: [
         {

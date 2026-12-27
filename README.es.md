@@ -9,6 +9,11 @@
 </p>
 
 <p align="center">
+  <a href="https://www.paypal.com/paypalme/PabloVerdugo168"><img alt="Donar con PayPal" src="https://img.shields.io/badge/Donar-PayPal-0070e0?style=for-the-badge&labelColor=1a1612&logo=paypal&logoColor=white"></a>
+  <a href="https://discord.com/channels/@me"><img alt="¿Un fallo o algo que falta? Escribe a mundosvt por Discord" src="https://img.shields.io/badge/%C2%BFFallo%20o%20idea%3F-Discord%3A%20mundosvt-5865f2?style=for-the-badge&labelColor=1a1612&logo=discord&logoColor=white"></a>
+</p>
+
+<p align="center">
   <a href="https://github.com/pablocloud/poe2-price-overlay/releases/latest"><img alt="última versión" src="https://img.shields.io/github/v/release/pablocloud/poe2-price-overlay?style=flat-square&label=%C3%BAltima%20versi%C3%B3n&labelColor=3a3128&color=e5b357"></a>
   <a href="https://github.com/pablocloud/poe2-price-overlay/releases"><img alt="descargas" src="https://img.shields.io/github/downloads/pablocloud/poe2-price-overlay/total?style=flat-square&label=descargas&labelColor=3a3128&color=1a1612"></a>
   <a href="https://github.com/pablocloud/poe2-price-overlay/actions/workflows/release.yml"><img alt="compilación" src="https://img.shields.io/github/actions/workflow/status/pablocloud/poe2-price-overlay/release.yml?branch=main&style=flat-square&label=compilaci%C3%B3n&labelColor=3a3128"></a>
@@ -299,9 +304,12 @@ Cada push a `main` pasa las pruebas y lanza el [workflow Build & Release](.githu
 
 **Añadir un idioma:** nueva entrada en `src/i18n.js` y su web de trade en `SITES` (`src/trade.js`). La prueba `test/i18n.test.js` avisa si falta algún texto.
 
-## Colaborar
+## Ayuda y apoyo
 
-Los avisos de fallos y los pull requests son bienvenidos. Si un objeto no se reconoce o un precio parece raro, abre un issue y pega el texto que copió el juego con Ctrl+C.
+- **¿Un fallo o algo que falta?** Escribe a **mundosvt** por [Discord](https://discord.com/channels/@me) (añade antes el nombre como amigo) o abre un issue. Si un objeto no se reconoce o un precio parece raro, pega el texto que copió el juego con Ctrl+C.
+- **¿Te gusta la app?** Es gratis, y puedes apoyarla con una [donación por PayPal](https://www.paypal.com/paypalme/PabloVerdugo168).
+
+Los dos botones están también en la app, en Ajustes. Los pull requests también son bienvenidos.
 
 ## Limitaciones conocidas
 

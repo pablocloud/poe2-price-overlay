@@ -1031,6 +1031,13 @@ $('updateSkip').addEventListener('click', () => {
   showUpdate(false);
   renderUpdate();
 });
+// Donar y avisar de un fallo. Discord no tiene enlaces por nombre de usuario: se copia para buscarlo allí.
+const DISCORD = 'mundosvt';
+document.querySelectorAll('[data-support=donate]').forEach((b) => b.addEventListener('click', () => overlay.openDonate()));
+document.querySelectorAll('[data-support=discord]').forEach((b) => b.addEventListener('click', async () => {
+  const copied = await overlay.copyText(DISCORD).then(() => true, () => false);
+  setStatus({ key: copied ? 'support.copied' : 'support.write', params: { name: DISCORD } });
+}));
 $('newsOk').addEventListener('click', () => showNews(false));
 $('newsAll').addEventListener('click', () => overlay.openReleases());
 $('showNews').addEventListener('click', () => { if (news) showNews(true); });

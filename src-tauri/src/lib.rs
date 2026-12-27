@@ -438,6 +438,15 @@ fn open_overlay(app: AppHandle) {
     show_overlay(&app, true);
 }
 
+/// Copia un texto (el nombre de Discord). En las pruebas no se toca el portapapeles.
+#[tauri::command]
+fn copy_text(app: AppHandle, shared: State<Shared>, text: String) -> Result<(), String> {
+    if shared.smoke {
+        return Ok(());
+    }
+    app.clipboard().write_text(text).map_err(|e| e.to_string())
+}
+
 #[tauri::command]
 fn quit_app(app: AppHandle) {
     app.exit(0);
@@ -636,6 +645,7 @@ pub fn run() {
             set_tray_labels,
             hide_overlay,
             open_overlay,
+            copy_text,
             quit_app,
             remote_info,
             remote_start,
