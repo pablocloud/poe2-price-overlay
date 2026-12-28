@@ -2855,7 +2855,7 @@ dependencies = [
 
 [[package]]
 name = "poe2-price-overlay"
-version = "1.4.2"
+version = "1.4.3"
 dependencies = [
  "block2",
  "if-addrs",

@@ -117,6 +117,7 @@ En los anuncios se ve el tier que da GGG para cada afijo, también en las línea
 - Cada afijo tiene su casilla y un mínimo editable. El mínimo por defecto puede ser el valor −10 %, el suelo del tier o el valor exacto.
 - Botones rápidos para marcar todos, ninguno, solo prefijos o solo sufijos.
 - Totales para filtrar: resistencias (elementales, de caos y totales), atributos, vida, y prefijos o sufijos libres.
+- **Tipo de comercio**, arriba del todo: cualquiera (compra inmediata y trato en persona) o solo compra inmediata. Se recuerda lo que elijas.
 - Filtros de base exacta, iLvl, calidad, engarces y corrompido. Desmarca «Comprables ahora» para incluir los anuncios en persona de vendedores desconectados.
 - Cada búsqueda queda guardada con lo que cambió (afijos añadidos en verde y quitados en rojo), el número de anuncios, el más barato y la mediana. Pulsa una fila para recuperar esa selección.
 - Si nadie vende uno con todos los afijos, la app busca los más parecidos (los que comparten más afijos). Cada anuncio indica cuántos tiene, y cada afijo en cuántos anuncios aparece, para que sepas cuál quitar.

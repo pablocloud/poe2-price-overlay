@@ -214,6 +214,8 @@ function loadItem(data) {
   $('sockets').value = item.sockets ?? '';
   $('corrupted').value = item.corrupted ? 'true' : 'false';
   $('minMode').value = minMode;
+  $('tradeType').value = data.tradeType === 'instant' ? 'instant' : 'any';
+  $('tradeType').disabled = false;
   $('more').classList.add('hidden');
   $('openWeb').classList.add('hidden');
   $('filters').open = false;
@@ -362,7 +364,10 @@ function renderSimilar() {
 function renderFiltersSummary() {
   const parts = [];
   if ($('useBase').checked && state.item.baseType) parts.push(state.item.baseType);
-  if ($('buyable').checked) parts.push(tr('opt.buyable'));
+  // La compra inmediata siempre se puede comprar ya: la casilla no cambia nada.
+  const instant = $('tradeType').value === 'instant';
+  $('buyable').disabled = instant;
+  if ($('buyable').checked && !instant) parts.push(tr('opt.buyable'));
   if ($('useIlvl').checked) parts.push(`iLvl ≥ ${$('ilvl').value}`);
   if ($('useQuality').checked) parts.push(`${tr('opt.quality')} ${$('quality').value}`);
   if ($('useSockets').checked) parts.push(`${tr('opt.sockets')} ${$('sockets').value}`);
@@ -463,12 +468,13 @@ function currentSpec() {
     qualityMin: $('useQuality').checked ? $('quality').value : null,
     socketsMin: $('useSockets').checked ? $('sockets').value : null,
     corrupted: $('corrupted').value,
+    tradeType: $('tradeType').value,
     buyableOnly: $('buyable').checked,
     stats: state.rows.filter((r) => r.enabled && r.statId).map((r) => ({ id: r.statId, min: r.min, max: r.max })),
   };
 }
 
-const OPTION_IDS = ['useBase', 'useIlvl', 'ilvl', 'useQuality', 'quality', 'useSockets', 'sockets', 'corrupted', 'buyable'];
+const OPTION_IDS = ['useBase', 'useIlvl', 'ilvl', 'useQuality', 'quality', 'useSockets', 'sockets', 'corrupted', 'buyable', 'tradeType'];
 
 function snapshot() {
   const opts = {};
@@ -493,6 +499,7 @@ async function search() {
   const mine = state; // si se copia otro objeto a mitad, este resultado se descarta
   searching = 'exact';
   $('search').disabled = true;
+  $('tradeType').disabled = true;
   setStatus(null);
   renderPrice();
   renderResults();
@@ -517,6 +524,7 @@ async function search() {
     if (state === mine) {
       searching = false;
       $('search').disabled = false;
+      $('tradeType').disabled = false;
       renderPrice();
       renderMods();
       renderResults();
@@ -543,6 +551,7 @@ function renderCompare() {
     const nowKeys = new Set(h.used.map((u) => u.key));
     const parts = [];
     if (prev) {
+      if (h.snap.opts.tradeType !== prev.snap.opts.tradeType) parts.push(el('span', { class: 'diff-add' }, `${tr('trade.label')}: ${tr(`trade.${h.snap.opts.tradeType}`)}`));
       for (const u of h.used) if (!prevKeys.has(u.key)) parts.push(el('span', { class: 'diff-add' }, `+ ${short(textOf(u.key))}`));
       for (const u of prev.used) if (!nowKeys.has(u.key)) parts.push(el('span', { class: 'diff-del' }, `− ${short(textOf(u.key))}`));
     }
@@ -974,6 +983,12 @@ $('openWeb').addEventListener('click', () => lastResult && overlay.openUrl(lastR
 $('exchangeBtn').addEventListener('click', loadExchange);
 $('exchangeWeb').addEventListener('click', () => exchange && overlay.openUrl(exchange.url));
 $('clearCompare').addEventListener('click', () => { history = [history[history.length - 1]].filter(Boolean); renderCompare(); });
+// Se recuerda para los siguientes objetos. Si ya hay un precio a la vista, era del otro tipo: se busca otra vez.
+$('tradeType').addEventListener('change', (e) => {
+  overlay.setConfig({ tradeType: e.target.value });
+  renderFiltersSummary();
+  if (lastResult) search();
+});
 $('minMode').addEventListener('change', (e) => applyMinMode(e.target.value));
 document.querySelectorAll('#minModeSeg [data-min]').forEach((b) => b.addEventListener('click', () => {
   $('minMode').value = b.dataset.min;

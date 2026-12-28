@@ -49,6 +49,7 @@
    * spec = {
    *   item: {rarity, name, baseType, category, itemLevel, corrupted},
    *   useBase: bool, ilvlMin: number|null,
+   *   tradeType: 'any' | 'instant', // instant: solo compra inmediata, sin trato en persona
    *   buyableOnly: bool,        // por defecto, solo lo que se puede comprar ahora
    *   stats: [{id, min, max}],   // solo los activados
    *   atLeast: number|undefined, // basta con que coincidan N de esos stats (por defecto, todos)
@@ -59,7 +60,8 @@
     const query = {
       // 'available': compra instantánea (aunque el vendedor no esté) y trato en persona con el
       // vendedor conectado. 'online' sería solo lo segundo; 'any' añade vendedores desconectados.
-      status: { option: spec.buyableOnly === false ? 'any' : 'available' },
+      // 'securable': solo compra instantánea (siempre se puede comprar ya).
+      status: { option: spec.tradeType === 'instant' ? 'securable' : spec.buyableOnly === false ? 'any' : 'available' },
       stats: [{ type: 'and', filters: [] }],
       filters: {},
     };

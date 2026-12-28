@@ -117,6 +117,7 @@ Listings show GGG's own tier for each affix, merged lines included (`P7+S2`). Im
 - Every affix comes with a checkbox and an editable minimum. The default minimum can be the value −10 %, the tier floor or the exact value.
 - Quick buttons select all affixes, none, only prefixes or only suffixes.
 - Pseudo totals you can filter on: elemental, chaos and total resistances, attributes, life, and empty prefixes or suffixes.
+- **Trade type**, at the top: any (instant buyout and in person) or only instant buyout. Your choice is remembered.
 - Filters for exact base, item level, quality, sockets and corrupted state. Untick “Buyable now” to include in-person listings from offline sellers.
 - Each search is kept with what changed (affixes added in green, removed in red), the number of listings, the cheapest and the median. Click a row to bring that selection back.
 - If nobody sells one with every affix, the app looks for the closest matches (as many affixes in common as possible). Each listing shows how many it has, and each affix how many of the listings carry it, so you know which one to untick.

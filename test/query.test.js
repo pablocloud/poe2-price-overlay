@@ -24,6 +24,16 @@ test('por defecto busca compra instantánea y trato en persona a la vez', () => 
   assert.equal(status({ buyableOnly: false }), 'any');
 });
 
+test('solo compra inmediata: sin trato en persona, tampoco al buscar parecidos', async () => {
+  const option = (s) => buildQuery(s).query.status.option;
+  assert.equal(option({ ...spec(1), tradeType: 'any', buyableOnly: true }), 'available');
+  assert.equal(option({ ...spec(1), tradeType: 'instant', buyableOnly: true }), 'securable');
+  assert.equal(option({ ...spec(1), tradeType: 'instant', buyableOnly: false }), 'securable');
+  const asked = [];
+  await findSimilar({ ...spec(4), tradeType: 'instant' }, async (s) => { asked.push(option(s)); return { total: 0 }; });
+  assert.ok(asked.length > 1 && asked.every((o) => o === 'securable'), asked.join(' '));
+});
+
 test('encuentra el mayor número de afijos con anuncios en pocas peticiones', async () => {
   for (let n = 2; n <= 7; n++) {
     for (let max = 1; max < n; max++) {

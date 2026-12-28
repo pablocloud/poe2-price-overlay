@@ -12,6 +12,16 @@
   // icon: uno de src/renderer/icons.js. en / es: [título, explicación].
   const CHANGES = [
     {
+      version: '1.4.3',
+      news: [
+        {
+          icon: 'swap',
+          en: ['Choose the trade type', 'At the top of every search: any, or only instant buyout, without in-person trades. Your choice is remembered.'],
+          es: ['Elige el tipo de comercio', 'Arriba del todo en cada búsqueda: cualquiera, o solo compra inmediata, sin trato en persona. Se recuerda lo que elijas.'],
+        },
+      ],
+    },
+    {
       version: '1.4.2',
       news: [
         {

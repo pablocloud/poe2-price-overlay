@@ -30,7 +30,9 @@ test('el móvil solo puede consultar', async () => {
   assert.equal(await answer(overlay, 'setConfig', [{ minMode: 'tier', contact: 'otro', remote: false }], () => {}), null);
   assert.equal(await answer(overlay, 'setConfig', [{ league: 'Standard' }], () => {}), null);
   assert.equal(await answer(overlay, 'setConfig', null, () => {}), null);
-  assert.deepEqual(done, [['setConfig', { minMode: 'tier' }]]);
+  assert.equal(await answer(overlay, 'setConfig', [{ tradeType: 'instant', contact: 'otro' }], () => {}), null);
+  await answer(overlay, 'setConfig', [{ tradeType: 'raro' }], () => {});
+  assert.deepEqual(done, [['setConfig', { minMode: 'tier' }], ['setConfig', { tradeType: 'instant' }]]);
   assert.equal((await answer(overlay, 'getConfig', [], () => {})).contact, undefined);
 });
 

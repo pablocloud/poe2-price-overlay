@@ -9,6 +9,7 @@
   const POLL_TIMEOUT = 30 * 1000; // el PC contesta como mucho a los 20 s
   const RETRY_MS = 2000;
   const MIN_MODES = ['pct', 'tier', 'exact'];
+  const TRADE_TYPES = ['any', 'instant'];
 
   // Código secreto de la dirección: 16 caracteres sin los que se confunden (i, l, o, 0, 1).
   const ALPHABET = 'abcdefghjkmnpqrstuvwxyz23456789';
@@ -43,6 +44,7 @@
       case 'getConfig': return publicConfig(await overlay.getConfig());
       case 'setConfig':
         if (first && MIN_MODES.includes(first.minMode)) await overlay.setConfig({ minMode: first.minMode });
+        if (first && TRADE_TYPES.includes(first.tradeType)) await overlay.setConfig({ tradeType: first.tradeType });
         return null;
       // Web de mercado (src/market)
       case 'marketData': return overlay.marketData();

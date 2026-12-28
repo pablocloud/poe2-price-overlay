@@ -192,6 +192,10 @@ main { flex: 1; overflow-y: auto; padding: 6px 8px 8px; }
 .support { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 6px; }
 [data-support=donate] .ico { color: var(--gold); }
 
+/* ---- Tipo de comercio ---- */
+.trade-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 0 2px 0 8px; margin-bottom: 5px; color: var(--muted); font-size: 12px; }
+.trade-row select { min-width: 170px; padding-top: 4px; padding-bottom: 4px; }
+
 /* ---- Tarjeta del objeto (una línea) ---- */
 .item-card {
   --tint: 214, 211, 204;
@@ -567,6 +571,7 @@ button.link:hover { color: var(--text); }
 .link-dot.on { background: var(--ok); }
 .link-dot.expired { background: var(--bad); }
 .phone main { padding: 10px calc(12px + env(safe-area-inset-right)) 14px calc(12px + env(safe-area-inset-left)); -webkit-overflow-scrolling: touch; }
+.phone .trade-row { font-size: 14px; margin-bottom: 8px; }
 .phone .item-card { padding: 8px 10px; margin-bottom: 8px; }
 .phone .glyph { width: 32px; height: 32px; }
 .phone .glyph:has(.pic) { width: 44px; height: 44px; }

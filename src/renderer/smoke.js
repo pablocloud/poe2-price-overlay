@@ -250,6 +250,17 @@
     check('precio también en la segunda divisa', also && /\d.*Divine Orb/.test(also.textContent) && $$('#results .listing .approx').length > 0
       && overlay._sentSearches() === sent, `${$('#priceMed').textContent} | ${($('#results .listing .price') || {}).textContent}`);
 
+    // 4a-2. Solo compra inmediata: busca otra vez, sin anuncios en persona, y se recuerda.
+    const both = lastResult.total;
+    change('#tradeType', 'instant');
+    await until(() => $$('#compare tbody tr').length === 3 || $('#status.error'));
+    const { listings } = await overlay.marketListings({ queryId: lastResult.queryId, hashes: lastResult.hashes.slice(0, 10) });
+    check('solo compra inmediata', listings.length > 0 && listings.every((l) => l.instant) && lastResult.total <= both
+      && (await overlay.getConfig()).tradeType === 'instant', `${both} anuncios de cualquier tipo, ${lastResult.total} de compra inmediata ${$('#status.error') ? statusText() : ''}`);
+    change('#tradeType', 'any');
+    await until(() => $$('#compare tbody tr').length === 4);
+    check('al volver a «cualquiera» no gasta otra búsqueda', lastResult.fromCache === true && lastResult.total === both);
+
     // 4b. Ctrl+C normal: la app calcula tier y prefijo/sufijo (sin buscar, para no gastar peticiones).
     await overlay.setConfig({ autoSearch: false });
     overlay._handleItemText(RING_PLAIN);

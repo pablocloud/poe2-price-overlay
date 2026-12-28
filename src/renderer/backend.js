@@ -73,6 +73,7 @@
     position: 'cursor',       // 'cursor' | 'fixed' (última posición donde la dejaste)
     bounds: null,
     minMode: 'pct',           // 'pct' | 'tier' | 'exact'
+    tradeType: 'any',         // 'any' | 'instant' (solo compra inmediata)
     baseCurrency: 'exalted',  // divisa principal de los precios
     extraCurrencies: [],      // otras divisas en las que se ven también
     autoUpdate: true,         // buscar versiones nuevas al abrir la app y cada 6 horas
@@ -354,6 +355,7 @@
         baseCurrency: config.baseCurrency,
         extraCurrencies: config.extraCurrencies,
         minMode: config.minMode,
+        tradeType: config.tradeType,
         autoSearch: config.autoSearch,
         time: Date.now(),
         marketOpen: config.marketOnly && await marketOpen(),
