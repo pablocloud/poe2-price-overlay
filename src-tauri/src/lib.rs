@@ -8,7 +8,7 @@ mod remote;
 use std::net::Ipv4Addr;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
@@ -27,6 +27,8 @@ use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut,
 const MAIN: &str = "main";
 const TRAY: &str = "main";
 const CLIPBOARD_POLL: Duration = Duration::from_millis(250);
+/// Al salir la ventana, el juego puede recuperar el foco enseguida: en ese rato perderlo no la cierra.
+const BLUR_GRACE: Duration = Duration::from_millis(500);
 
 #[derive(Clone, Copy, Debug, Deserialize, Serialize)]
 struct Bounds {
@@ -47,6 +49,8 @@ struct Prefs {
     hide_on_blur: bool,
     /// Con un móvil conectado, al copiar un objeto no se abre la ventana en el PC.
     phone_only: bool,
+    /// Con la web de mercado abierta, tampoco: el objeto se busca allí.
+    market_only: bool,
 }
 
 impl Default for Prefs {
@@ -58,6 +62,7 @@ impl Default for Prefs {
             restore_clipboard: true,
             hide_on_blur: true,
             phone_only: false,
+            market_only: true,
         }
     }
 }
@@ -66,6 +71,8 @@ struct Shared {
     prefs: Mutex<Prefs>,
     /// La ventana se oculta al perder el foco solo si llegó a tenerlo.
     had_focus: AtomicBool,
+    /// Cuándo salió por última vez (BLUR_GRACE).
+    shown_at: Mutex<Option<Instant>>,
     /// La ventana está a la vista (en Linux, `is_visible` tarda en enterarse).
     shown: AtomicBool,
     /// Esc o un clic fuera la cierran aunque el foco lo tenga el juego (dismiss.rs).
@@ -104,16 +111,27 @@ fn show_overlay(app: &AppHandle, focus: bool) {
 
 fn show_overlay_main(app: &AppHandle, focus: bool) {
     let Some(win) = app.get_webview_window(MAIN) else { return };
+    // Minimizada (Windows la sigue dando por visible) o fuera de las pantallas (se ha quitado un
+    // monitor) no se ve: se vuelve a sacar como si estuviera oculta.
     let visible = win.is_visible().unwrap_or(false);
-    if !visible {
+    let minimized = visible && win.is_minimized().unwrap_or(false);
+    let in_view = visible && !minimized && window_bounds(&win).is_none_or(|b| bounds_visible(app, &b));
+    if minimized {
+        let _ = win.hide();
+        let _ = win.unminimize();
+    }
+    if !in_view {
         position_window(app, &win, &prefs(app));
+        *app.state::<Shared>().shown_at.lock().unwrap() = Some(Instant::now());
     }
     if focus {
         let _ = win.show();
         let _ = win.set_focus();
-    } else if !visible {
+    } else if !visible || minimized {
         show_without_focus(&win);
     }
+    // También si ya estaba: el juego u otra ventana puede haberse puesto delante.
+    raise(&win);
     app.state::<Shared>().shown.store(true, Ordering::SeqCst);
     dismiss::sync(app);
     if app.state::<Shared>().smoke {
@@ -150,7 +168,20 @@ fn toggle_overlay(app: &AppHandle) {
     }
 }
 
+fn window_bounds(win: &WebviewWindow) -> Option<Bounds> {
+    let (pos, size) = (win.outer_position().ok()?, win.outer_size().ok()?);
+    Some(Bounds { x: pos.x, y: pos.y, width: size.width, height: size.height })
+}
+
+/// Minimizada, Windows da un tamaño diminuto: no hay que recordarlo ni volver a usarlo.
+fn usable_size(b: &Bounds) -> bool {
+    b.width >= 200 && b.height >= 200
+}
+
 fn bounds_visible(app: &AppHandle, b: &Bounds) -> bool {
+    if !usable_size(b) {
+        return false;
+    }
     let Ok(monitors) = app.available_monitors() else { return false };
     monitors.iter().any(|m| {
         let a = m.work_area();
@@ -174,9 +205,15 @@ fn position_window(app: &AppHandle, win: &WebviewWindow, prefs: &Prefs) {
             }
         }
     }
-    let Ok(cursor) = app.cursor_position() else { return };
-    let Ok(Some(monitor)) = app.monitor_from_point(cursor.x, cursor.y) else { return };
+    // Si no se sabe dónde está el cursor, en la pantalla principal: que salga siempre a la vista.
+    let cursor = app.cursor_position().ok();
+    let monitor = cursor
+        .and_then(|c| app.monitor_from_point(c.x, c.y).ok().flatten())
+        .or_else(|| app.primary_monitor().ok().flatten())
+        .or_else(|| app.available_monitors().ok()?.into_iter().next());
+    let Some(monitor) = monitor else { return };
     let area = monitor.work_area();
+    let cursor = cursor.unwrap_or(PhysicalPosition::new(area.position.x as f64, area.position.y as f64));
     let scale = monitor.scale_factor();
     let size = win.outer_size().unwrap_or(PhysicalSize::new(500, 720));
     let (w, h) = (size.width as i32, size.height as i32);
@@ -221,6 +258,30 @@ fn show_without_focus(win: &WebviewWindow) {
     let _ = win.set_focusable(true);
 }
 
+/// La pone delante sin darle el foco.
+#[cfg(target_os = "macos")]
+fn raise(win: &WebviewWindow) {
+    if let Some(ns) = ns_window(win) {
+        ns.orderFrontRegardless();
+    }
+}
+
+/// Windows: «siempre encima» no basta si otra ventana que también lo está se pone delante, y
+/// `set_always_on_top` no hace nada si ya lo estaba.
+#[cfg(windows)]
+fn raise(win: &WebviewWindow) {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{SetWindowPos, HWND_TOPMOST, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE};
+    if let Ok(hwnd) = win.hwnd() {
+        // SAFETY: es la ventana de Tauri, que vive mientras exista `win`; solo cambia su orden.
+        unsafe { SetWindowPos(hwnd.0 as _, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOACTIVATE | SWP_NOMOVE | SWP_NOSIZE) };
+    }
+}
+
+#[cfg(target_os = "linux")]
+fn raise(win: &WebviewWindow) {
+    let _ = win.set_always_on_top(true);
+}
+
 /// macOS: por encima de juegos a pantalla completa y en todos los escritorios.
 #[cfg(target_os = "macos")]
 fn setup_overlay_level(win: &WebviewWindow) {
@@ -250,6 +311,7 @@ fn create_window(app: &AppHandle) -> tauri::Result<WebviewWindow> {
         .skip_taskbar(true)
         .resizable(true)
         .maximizable(false)
+        .minimizable(false)
         .visible_on_all_workspaces(true)
         .background_color(Color(0x15, 0x12, 0x0e, 0xff))
         // Con la ventana oculta, las búsquedas que pide el móvil no pueden quedarse dormidas.
@@ -267,7 +329,14 @@ fn create_window(app: &AppHandle) -> tauri::Result<WebviewWindow> {
             }
             WindowEvent::Focused(false) => {
                 if shared.had_focus.load(Ordering::SeqCst) && prefs(&handle).hide_on_blur {
-                    hide_overlay_now(&handle);
+                    let just_shown = shared.shown_at.lock().unwrap().is_some_and(|t| t.elapsed() < BLUR_GRACE);
+                    if just_shown {
+                        // El juego ha recuperado el foco: se queda, y se cierra con Esc o un clic fuera.
+                        shared.had_focus.store(false, Ordering::SeqCst);
+                        dismiss::sync(&handle);
+                    } else {
+                        hide_overlay_now(&handle);
+                    }
                 }
             }
             WindowEvent::Moved(_) | WindowEvent::Resized(_) => remember_bounds(&handle),
@@ -284,11 +353,10 @@ fn create_window(app: &AppHandle) -> tauri::Result<WebviewWindow> {
 /// Guarda tamaño y posición (JavaScript los persiste en config.json).
 fn remember_bounds(app: &AppHandle) {
     let Some(win) = app.get_webview_window(MAIN) else { return };
-    if !win.is_visible().unwrap_or(false) {
+    if !win.is_visible().unwrap_or(false) || win.is_minimized().unwrap_or(false) {
         return;
     }
-    let (Ok(pos), Ok(size)) = (win.outer_position(), win.outer_size()) else { return };
-    let bounds = Bounds { x: pos.x, y: pos.y, width: size.width, height: size.height };
+    let Some(bounds) = window_bounds(&win).filter(usable_size) else { return };
     app.state::<Shared>().prefs.lock().unwrap().bounds = Some(bounds);
     let _ = app.emit_to(MAIN, "bounds-changed", bounds);
 }
@@ -333,11 +401,15 @@ fn start_clipboard_watcher(app: AppHandle) {
     });
 }
 
+/// Si al copiar un objeto se abre la ventana, según las webs de mercado y los móviles conectados.
+fn opens_window(p: &Prefs, webs: usize, phones: usize) -> bool {
+    !(p.market_only && webs > 0) && !(p.phone_only && phones > 0)
+}
+
 fn item_copied(app: &AppHandle, text: String) {
     let p = prefs(app);
     let hub = &app.state::<Remote>().hub;
-    // Con la web de mercado abierta, el objeto se busca allí.
-    if hub.webs() == 0 && !(p.phone_only && hub.phones() > 0) {
+    if opens_window(&p, hub.webs(), hub.phones()) {
         show_overlay(app, p.focus_on_show);
     }
     let _ = app.emit_to(MAIN, "item-copied", text);
@@ -408,7 +480,7 @@ fn app_info(app: AppHandle, shared: State<Shared>) -> AppInfo {
 
 #[tauri::command]
 fn set_prefs(app: AppHandle, shared: State<Shared>, prefs: Prefs) {
-    let apply_size = prefs.bounds;
+    let apply_size = prefs.bounds.filter(usable_size);
     *shared.prefs.lock().unwrap() = prefs;
     dismiss::sync(&app);
     // El tamaño guardado se aplica ya (la posición, al mostrarla).
@@ -552,6 +624,16 @@ fn smoke_copy(app: AppHandle, shared: State<Shared>, text: String) {
     }
 }
 
+/// En las pruebas, saca la ventana de las pantallas (`lose`) o dice si está a la vista.
+#[tauri::command]
+fn smoke_in_view(app: AppHandle, shared: State<Shared>, lose: bool) -> bool {
+    let Some(win) = app.get_webview_window(MAIN) else { return false };
+    if shared.smoke && lose {
+        let _ = win.set_position(PhysicalPosition::new(-30000, -30000));
+    }
+    win.is_visible().unwrap_or(false) && window_bounds(&win).is_some_and(|b| bounds_visible(&app, &b))
+}
+
 /// En las pruebas, como si se hubiera pulsado Alt+Shift+Y. Dice si el atajo está registrado.
 #[tauri::command]
 fn smoke_market(app: AppHandle, shared: State<Shared>) -> bool {
@@ -611,6 +693,7 @@ pub fn run() {
         .manage(Shared {
             prefs: Mutex::new(Prefs::default()),
             had_focus: AtomicBool::new(false),
+            shown_at: Mutex::new(None),
             shown: AtomicBool::new(false),
             dismiss_armed: AtomicBool::new(false),
             smoke,
@@ -656,6 +739,7 @@ pub fn run() {
             market_open,
             smoke_done,
             smoke_copy,
+            smoke_in_view,
             smoke_market,
             smoke_log
         ])
@@ -684,4 +768,32 @@ pub fn run() {
         })
         .run(tauri::generate_context!())
         .expect("error al arrancar la app");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn cuando_se_abre_la_ventana_al_copiar() {
+        let mut p = Prefs::default();
+        assert!(opens_window(&p, 0, 0));
+        assert!(opens_window(&p, 0, 1)); // con el móvil también, salvo que se pida lo contrario
+        assert!(!opens_window(&p, 1, 0));
+        p.phone_only = true;
+        assert!(!opens_window(&p, 0, 1));
+        assert!(opens_window(&p, 0, 0)); // sin móviles conectados, vuelve a salir
+        p.market_only = false;
+        assert!(opens_window(&p, 1, 0));
+        assert!(!opens_window(&p, 1, 1));
+        p.phone_only = false;
+        assert!(opens_window(&p, 1, 1));
+    }
+
+    #[test]
+    fn no_se_recuerda_el_tamano_de_una_ventana_minimizada() {
+        assert!(!usable_size(&Bounds { x: -32000, y: -32000, width: 160, height: 28 }));
+        assert!(!usable_size(&Bounds { x: 0, y: 0, width: 0, height: 0 }));
+        assert!(usable_size(&Bounds { x: 0, y: 0, width: 380, height: 360 }));
+    }
 }

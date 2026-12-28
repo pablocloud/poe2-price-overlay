@@ -188,6 +188,7 @@ Every item you check is saved with its prices, and you can export it to CSV (it 
 | Search as soon as an item is copied | On | Turn it off to search only when you press Search |
 | Take focus from the game | Off | The window appears without stealing focus and takes it when you click it |
 | Restore the clipboard | On | After reading the item, the clipboard gets back what it had before |
+| Do not open this window while the market is open | On | With the market page open, items are only searched there. Turn it off to see the window too |
 | See the items on your phone | Off | Second screen: shows a QR code to open the app on your phone |
 | Do not open this window while a phone is connected | Off | Items only show up on the phone |
 | Check for updates automatically | On | At start and every 6 hours. “Check now” does it by hand |
@@ -233,7 +234,7 @@ The page needs the app open. If you closed it, open it again and the page reconn
 <details>
 <summary><b>I copy an item and the window does not appear</b></summary>
 
-If the market page is open in a tab, the item is searched there. Close that tab to go back to the window. With several tabs open, only one receives the items, and the others have a button to take over.
+If the market page is open in a tab, even in the background, the item is searched there. Close that tab, or turn off “Do not open this window while the market is open” in ⚙. With a phone connected, check “Do not open this window while a phone is connected” too. If it is neither, switch the game to windowed fullscreen. With several tabs open, only one receives the items, and the others have a button to take over.
 </details>
 
 <details>

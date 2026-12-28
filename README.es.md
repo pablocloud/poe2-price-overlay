@@ -188,6 +188,7 @@ Cada objeto consultado se guarda con sus precios y se puede exportar a CSV (se a
 | Buscar nada más copiar | Sí | Si lo desactivas, solo busca al pulsar Buscar |
 | Quitar el foco al juego | No | La ventana aparece sin quitar el foco y lo toma cuando haces clic en ella |
 | Devolver el portapapeles | Sí | Tras leer el objeto, el portapapeles vuelve a tener lo que había antes |
+| No abrir esta ventana si el mercado está abierto | Sí | Con la página de mercado abierta, los objetos se buscan solo allí. Desactívalo para ver también la ventana |
 | Ver los objetos en el móvil | No | Segunda pantalla: muestra un código QR para abrir la app en el móvil |
 | No abrir esta ventana si hay un móvil conectado | No | Los objetos solo aparecen en el móvil |
 | Buscar actualizaciones automáticamente | Sí | Al abrir la app y cada 6 horas. «Buscar ahora» lo hace a mano |
@@ -233,7 +234,7 @@ La página necesita que la app esté abierta. Si la has cerrado, vuelve a abrirl
 <details>
 <summary><b>Copio un objeto y la ventana no aparece</b></summary>
 
-Si la página de mercado está abierta en una pestaña, el objeto se busca ahí. Cierra esa pestaña para volver a la ventana. Con varias pestañas abiertas, solo una recibe los objetos, y las demás tienen un botón para relevarla.
+Si la página de mercado está abierta en una pestaña, aunque no la tengas a la vista, el objeto se busca ahí. Cierra esa pestaña o desactiva en ⚙ «No abrir esta ventana si el mercado está abierto». Con un móvil conectado, mira también «No abrir esta ventana si hay un móvil conectado». Si no es eso, pon el juego en pantalla completa en ventana. Con varias pestañas abiertas, solo una recibe los objetos, y las demás tienen un botón para relevarla.
 </details>
 
 <details>

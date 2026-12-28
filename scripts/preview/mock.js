@@ -96,7 +96,7 @@
       await new Promise(() => {});
     },
     openReleases() {}, openDonate() {}, async copyText() {},
-    async whatsNew() { return { version: '1.4.1', from: q.get('from') || '1.4.0', pending: view === 'news' }; }, async show() {},
+    async whatsNew() { return { version: '1.4.2', from: q.get('from') || '1.4.1', pending: view === 'news' }; }, async show() {},
     async search(spec, onProgress = () => {}) {
       await new Promise((r) => setTimeout(r, 250)); n++;
       // Con ?view=similar solo hay anuncios iguales si se quita la destreza.
@@ -114,7 +114,7 @@
       return { total: 6, url: '#', rates: RATES, offers: [[0.08, 'chaos', 1.21, 812], [0.09, 'chaos', 1.36, 300], [1.25, 'exalted', 1.25, 120], [0.1, 'chaos', 1.51, 2400]].map(([per, currency, perBase, stock], i) => ({ per, currency, perBase, stock, account: people[i], indexed: new Date(Date.now() - i * 900e3).toISOString() })) };
     },
     async getHistory() { return HISTORY.map((e) => ({ ...e, rates: RATES })); }, async clearHistory() { return []; }, async exportHistory() { return null; },
-    async getConfig() { return { version: '1.4.1', lang: L, league: 'Conquerors of Wraeclast', leagues: ['Conquerors of Wraeclast', 'HC Conquerors of Wraeclast', 'Standard', 'Hardcore'], ...money, position: 'cursor', autoSearch: true, focusOnShow: false, restoreClipboard: true, autoUpdate: true, remote, phoneOnly: false, contact: '', hotkey: 'Alt+Shift+P', marketHotkey: 'Alt+Shift+Y', langs: [{ id: 'en', label: 'English' }, { id: 'es', label: 'Español' }], currencies: Object.entries(names).map(([id, label]) => ({ id, label })), budget: 5 }; },
+    async getConfig() { return { version: '1.4.2', lang: L, league: 'Conquerors of Wraeclast', leagues: ['Conquerors of Wraeclast', 'HC Conquerors of Wraeclast', 'Standard', 'Hardcore'], ...money, position: 'cursor', autoSearch: true, focusOnShow: false, restoreClipboard: true, autoUpdate: true, remote, phoneOnly: false, contact: '', hotkey: 'Alt+Shift+P', marketHotkey: 'Alt+Shift+Y', langs: [{ id: 'en', label: 'English' }, { id: 'es', label: 'Español' }], currencies: Object.entries(names).map(([id, label]) => ({ id, label })), budget: 5 }; },
     async setConfig(p) {
       if ('remote' in p) remote = p.remote;
       if (p.baseCurrency && money.extraCurrencies.includes(p.baseCurrency)) money.extraCurrencies = [...money.extraCurrencies, money.baseCurrency];

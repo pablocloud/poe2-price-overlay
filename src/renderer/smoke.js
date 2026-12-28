@@ -180,6 +180,12 @@
       if (!manual) {
         await until(() => /Grim Loop/.test($('#itemName').textContent), 20000);
         check('la ventana no repite la búsqueda', !$('#results .listing') && $('#priceCard').classList.contains('idle'), $('#priceInfo').textContent);
+        await overlay.setConfig({ marketOnly: false, autoSearch: false });
+        await invoke('smoke_copy', { text: RING_PLAIN });
+        await wait(1500);
+        check('si se pide en Ajustes, sale también con la web abierta', await visible());
+        await overlay.setConfig({ marketOnly: true, autoSearch: true });
+        await overlay.hide();
       }
       // La web avisa de que ha acabado de buscar poniendo el mínimo en «exacto»: toca cambiar el idioma.
       let asked = false;
@@ -285,6 +291,15 @@
     check('historial con los cuatro objetos', $$('#historyList .hist').length === 4, `${$$('#historyList .hist').length}`);
     await until(() => loaded('#historyList img') === 4, 10000);
     check('historial con imágenes', loaded('#historyList img') === 4, `${loaded('#historyList img')} de 4`);
+
+    // 7. Si la ventana se queda fuera de las pantallas (se ha quitado un monitor), vuelve al copiar.
+    const { invoke } = window.__TAURI__.core;
+    await invoke('smoke_in_view', { lose: true });
+    await wait(500);
+    const lost = !(await invoke('smoke_in_view', { lose: false }));
+    await invoke('smoke_copy', { text: ALCHEMY });
+    await wait(1000);
+    check('fuera de la pantalla, la ventana vuelve al copiar', lost && await invoke('smoke_in_view', { lose: false }), lost ? '' : 'no se ha podido sacar');
   } catch (err) {
     check('sin excepciones', false, String((err && err.stack) || err));
   }

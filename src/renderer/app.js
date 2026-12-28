@@ -940,6 +940,9 @@ async function loadSettings() {
   $('autoUpdate').checked = cfg.autoUpdate;
   $('remote').checked = cfg.remote;
   $('phoneOnly').checked = cfg.phoneOnly;
+  $('marketOnly').checked = cfg.marketOnly !== false;
+  // En macOS sale también encima de la pantalla completa.
+  $('fullscreenTip').classList.toggle('hidden', overlay._info?.().os === 'macos');
   appVersion = cfg.version || '';
   $('contact').value = cfg.contact || '';
   $('version').textContent = cfg.version ? `v${cfg.version}` : '';
@@ -1015,7 +1018,7 @@ $('remoteNew').addEventListener('click', async () => {
   await overlay.newRemoteCode();
   renderRemote();
 });
-for (const id of ['autoSearch', 'focusOnShow', 'restoreClipboard', 'autoUpdate', 'phoneOnly']) {
+for (const id of ['autoSearch', 'focusOnShow', 'restoreClipboard', 'autoUpdate', 'phoneOnly', 'marketOnly']) {
   $(id).addEventListener('change', (e) => overlay.setConfig({ [id]: e.target.checked }));
 }
 $('contact').addEventListener('change', (e) => overlay.setConfig({ contact: e.target.value.trim() }));

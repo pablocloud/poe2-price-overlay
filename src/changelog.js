@@ -12,6 +12,21 @@
   // icon: uno de src/renderer/icons.js. en / es: [título, explicación].
   const CHANGES = [
     {
+      version: '1.4.2',
+      news: [
+        {
+          icon: 'layout',
+          en: ['The window no longer gets lost', 'If something covered it, or it was left off screen, it comes back to the front when you copy an item.'],
+          es: ['La ventana ya no se queda escondida', 'Si algo la tapaba o se había quedado fuera de la pantalla, vuelve al frente al copiar un objeto.'],
+        },
+        {
+          icon: 'columns',
+          en: ['The window and the market, together', 'With the market open in the browser, the window stays closed. You can now change that in Settings.'],
+          es: ['La ventana y el mercado, a la vez', 'Con el mercado abierto en el navegador, la ventana no sale. Ahora puedes cambiarlo en Ajustes.'],
+        },
+      ],
+    },
+    {
       version: '1.4.1',
       news: [
         {

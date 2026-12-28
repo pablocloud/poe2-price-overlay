@@ -81,6 +81,7 @@
     remote: false,            // segunda pantalla: ver los objetos en el móvil por la red local
     remoteCode: null,         // código secreto de la dirección que abre el móvil
     remotePort: POE.remote.DEFAULT_PORT,
+    marketOnly: true,         // con la web de mercado abierta, tampoco (el objeto se busca allí)
     phoneOnly: false,         // con un móvil conectado, no abrir la ventana del PC al copiar
     market: false,            // la web de mercado se ha abierto alguna vez: el servidor local arranca con la app
   };
@@ -112,7 +113,8 @@
         bounds: config.bounds,
         restoreClipboard: config.restoreClipboard,
         hideOnBlur: !pinned && !dialogOpen,
-        phoneOnly: config.remote && config.phoneOnly,
+        phoneOnly: Boolean(config.remote && config.phoneOnly),
+        marketOnly: config.marketOnly !== false,
       },
     });
   }
@@ -354,7 +356,7 @@
         minMode: config.minMode,
         autoSearch: config.autoSearch,
         time: Date.now(),
-        marketOpen: await marketOpen(),
+        marketOpen: config.marketOnly && await marketOpen(),
         item: {
           itemClass: parsed.itemClass,
           categoryLabel: (category && ud.categoryNames[category]) || parsed.itemClass,

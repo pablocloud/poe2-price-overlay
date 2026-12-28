@@ -460,6 +460,7 @@ h2 .ico { color: var(--gold); }
 .group { display: grid; border-radius: var(--r); border: 1px solid var(--line); background: rgba(0, 0, 0, .2); overflow: hidden; }
 .group-label { font: 700 9.5px/1 var(--sans); letter-spacing: .12em; text-transform: uppercase; color: var(--gold); padding: 10px 12px 6px; }
 .group .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 3px 12px; min-height: 30px; font-size: 12.5px; }
+.group p.row { margin: 0; padding-block: 6px; font-size: 11.5px; }
 .group .row + .row { border-top: 1px solid var(--line); }
 .group .row select { min-width: 150px; max-width: 60%; }
 .picks { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 5px; }
